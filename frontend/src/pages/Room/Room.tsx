@@ -1,0 +1,247 @@
+import { useMemo, useState } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
+import Button from '../../components/ui/Button'
+import { useRoomStore } from '../../store/roomStore'
+
+type ParticipantRole = 'speaker' | 'listener'
+
+type Participant = {
+  id: string
+  name: string
+  role: ParticipantRole
+  isMuted?: boolean
+}
+
+const DUMMY_PARTICIPANTS: Participant[] = [
+  { id: 'u1', name: 'Aarav', role: 'speaker', isMuted: false },
+  { id: 'u2', name: 'Meera', role: 'speaker', isMuted: true },
+  { id: 'u3', name: 'Kabir', role: 'listener' },
+  { id: 'u4', name: 'Diya', role: 'listener' },
+  { id: 'u5', name: 'Riya', role: 'listener' },
+  { id: 'u6', name: 'Arjun', role: 'listener' },
+]
+
+const Room = () => {
+  const navigate = useNavigate()
+  const { id } = useParams()
+  const room = useRoomStore((s) => s.rooms.find((r) => r.id === (id ?? '')))
+
+  const [participants, setParticipants] = useState<Participant[]>(
+    () => DUMMY_PARTICIPANTS
+  )
+  const [isMuted, setIsMuted] = useState(false)
+
+  const speakers = useMemo(
+    () => participants.filter((p) => p.role === 'speaker'),
+    [participants]
+  )
+  const listeners = useMemo(
+    () => participants.filter((p) => p.role === 'listener'),
+    [participants]
+  )
+
+  const handleLeave = () => {
+    navigate('/rooms')
+  }
+
+  const toggleMute = () => {
+    setIsMuted((prev) => !prev)
+  }
+
+  const promoteToSpeaker = (participantId: string) => {
+    setParticipants((prev) =>
+      prev.map((p) =>
+        p.id === participantId ? { ...p, role: 'speaker', isMuted: true } : p
+      )
+    )
+  }
+
+  if (!room) {
+    return (
+      <div className='w-full px-4 sm:px-6 lg:px-8 py-10 md:py-14'>
+        <div className='container'>
+          <div className='rounded-2xl border border-hr/60 bg-bg-secondary/60 p-10 text-center'>
+            <p className='text-text-secondary'>Room not found.</p>
+            <div className='mt-6 flex justify-center'>
+              <Button
+                variant='outline'
+                onClick={() => navigate('/rooms')}
+                className='px-5 py-2.5 text-sm rounded-lg'
+              >
+                Back to Rooms
+              </Button>
+            </div>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className='w-full px-4 sm:px-6 lg:px-8 py-10 md:py-14'>
+      <div className='container'>
+        <div className='flex flex-col gap-8'>
+          {/* Room Header */}
+          <div className='rounded-2xl bg-bg-secondary/70 border border-hr/60 p-6 md:p-8'>
+            <div className='flex flex-col md:flex-row md:items-start md:justify-between gap-6'>
+              <div className='min-w-0'>
+                <div className='flex items-center gap-3 flex-wrap'>
+                  <h1 className='text-2xl md:text-3xl font-semibold tracking-tight text-text-primary'>
+                    {room.name}
+                  </h1>
+                  <span
+                    className={`rounded-full px-2.5 py-1 text-xs font-medium border ${
+                      room.room_type === 'public'
+                        ? 'border-blue/40 text-blue'
+                        : 'border-pink/40 text-pink'
+                    }`}
+                  >
+                    {room.room_type}
+                  </span>
+                </div>
+                <p className='mt-3 text-text-secondary leading-relaxed'>
+                  {room.description}
+                </p>
+                <p className='mt-4 text-sm text-text-secondary'>
+                  Created by{' '}
+                  <span className='text-text-primary font-medium'>
+                    {room.creator_name}
+                  </span>
+                </p>
+              </div>
+
+              <div className='flex items-center gap-3'>
+                <Button
+                  variant='outline'
+                  onClick={() => navigate('/rooms')}
+                  className='px-4 py-2 text-sm rounded-lg'
+                >
+                  Rooms
+                </Button>
+                <Button
+                  variant='outline'
+                  onClick={handleLeave}
+                  className='px-4 py-2 text-sm rounded-lg border-danger/40 text-danger hover:border-danger hover:text-danger'
+                >
+                  Leave
+                </Button>
+              </div>
+            </div>
+          </div>
+
+          {/* Participants */}
+          <div className='grid grid-cols-1 lg:grid-cols-2 gap-6'>
+            <div className='rounded-2xl bg-bg-secondary border border-hr/60 p-6 md:p-7'>
+              <div className='flex items-baseline justify-between'>
+                <h2 className='text-lg font-semibold text-text-primary'>
+                  Speakers
+                </h2>
+                <span className='text-sm text-text-secondary'>
+                  {speakers.length}
+                </span>
+              </div>
+              <div className='mt-5 space-y-3'>
+                {speakers.map((p) => (
+                  <div
+                    key={p.id}
+                    className='flex items-center justify-between rounded-xl border border-hr/60 bg-bg-secondary/50 px-4 py-3'
+                  >
+                    <div className='flex items-center gap-3 min-w-0'>
+                      <div className='h-9 w-9 rounded-full bg-input-bg border border-hr/60 flex items-center justify-center text-sm font-medium text-text-primary'>
+                        {p.name.slice(0, 1).toUpperCase()}
+                      </div>
+                      <div className='min-w-0'>
+                        <p className='text-sm font-medium text-text-primary truncate'>
+                          {p.name}
+                        </p>
+                        <p className='text-xs text-text-secondary'>
+                          {p.isMuted ? 'Muted' : 'Speaking'}
+                        </p>
+                      </div>
+                    </div>
+                    <span
+                      className={`text-xs font-medium ${
+                        p.isMuted ? 'text-text-secondary' : 'text-success'
+                      }`}
+                    >
+                      ●
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className='rounded-2xl bg-bg-secondary border border-hr/60 p-6 md:p-7'>
+              <div className='flex items-baseline justify-between'>
+                <h2 className='text-lg font-semibold text-text-primary'>
+                  Listeners
+                </h2>
+                <span className='text-sm text-text-secondary'>
+                  {listeners.length}
+                </span>
+              </div>
+              <div className='mt-5 space-y-3'>
+                {listeners.map((p) => (
+                  <div
+                    key={p.id}
+                    className='flex items-center justify-between rounded-xl border border-hr/60 bg-bg-secondary/50 px-4 py-3'
+                  >
+                    <div className='flex items-center gap-3 min-w-0'>
+                      <div className='h-9 w-9 rounded-full bg-input-bg border border-hr/60 flex items-center justify-center text-sm font-medium text-text-primary'>
+                        {p.name.slice(0, 1).toUpperCase()}
+                      </div>
+                      <p className='text-sm font-medium text-text-primary truncate'>
+                        {p.name}
+                      </p>
+                    </div>
+                    <Button
+                      variant='outline'
+                      onClick={() => promoteToSpeaker(p.id)}
+                      className='px-3 py-1.5 text-xs rounded-lg'
+                    >
+                      Promote
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Audio controls */}
+          <div className='rounded-2xl bg-bg-secondary/70 border border-hr/60 p-6 md:p-8'>
+            <div className='flex flex-col md:flex-row md:items-center md:justify-between gap-6'>
+              <div>
+                <h2 className='text-lg font-semibold text-text-primary'>
+                  Audio controls
+                </h2>
+                <p className='mt-1 text-text-secondary text-sm'>
+                  This is dummy UI for now. WebRTC/Socket.IO will power real audio later.
+                </p>
+              </div>
+
+              <div className='flex flex-col sm:flex-row gap-3'>
+                <Button
+                  variant='outline'
+                  onClick={toggleMute}
+                  className='px-5 py-2.5 text-sm rounded-lg'
+                >
+                  {isMuted ? 'Unmute microphone' : 'Mute microphone'}
+                </Button>
+                <Button
+                  variant='outline'
+                  onClick={handleLeave}
+                  className='px-5 py-2.5 text-sm rounded-lg border-danger/40 text-danger hover:border-danger hover:text-danger'
+                >
+                  Leave room
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export default Room
+

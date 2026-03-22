@@ -1,0 +1,19 @@
+@import "tailwindcss";
+
+@theme {
+  /* Backgrounds */
+  --color-bg-primary: #121212;
+  --color-bg-secondary: #1D1D1D;
+  /* Text */
+  --color-text-primary: #FFFFFF;
+  --color-text-secondary: #C4C5C5;
+  /* Accent & status */
+  --color-blue: #0077FF;
+  --color-indigo: #5453E0;
+  --color-success: #20BD5F;
+  --color-danger: #F44336;
+  --color-pink: #E91E63;
+  /* UI */
+  --color-hr: #323232;
+  --color-input-bg: #262626;
+}

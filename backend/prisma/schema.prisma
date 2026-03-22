@@ -1,0 +1,88 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum RoomType {
+  public
+  private
+}
+
+model User {
+  id            String   @id @default(uuid())
+  first_name    String   @db.VarChar(50)
+  last_name     String   @db.VarChar(50)
+  username      String   @unique @db.VarChar(50)
+  email         String   @unique @db.VarChar(255)
+  password_hash String   @db.Text
+  avatar_url    String?  @db.Text
+  created_at    DateTime @default(now())
+  updated_at    DateTime @updatedAt
+
+  rooms            Room[]            @relation("UserRooms")
+  roomParticipants RoomParticipant[]
+  tokens           Token[]
+
+  @@index([username])
+  @@index([email])
+}
+
+model Room {
+  id          String   @id @default(uuid())
+  name        String   @db.VarChar(255)
+  description String?  @db.Text
+  room_type   RoomType @default(public)
+  is_active   Boolean  @default(true)
+  creator_id  String
+  created_at  DateTime @default(now())
+
+  creator     User             @relation("UserRooms", fields: [creator_id], references: [id])
+  participants RoomParticipant[]
+
+  @@index([room_type])
+  @@index([is_active])
+  @@index([creator_id])
+}
+
+enum ParticipantRole {
+  speaker
+  listener
+}
+
+model RoomParticipant {
+  id        String          @id @default(uuid())
+  room_id   String
+  user_id   String
+  role      ParticipantRole
+  joined_at DateTime        @default(now())
+  left_at   DateTime?
+
+  room      Room            @relation(fields: [room_id], references: [id])
+  user      User            @relation(fields: [user_id], references: [id])
+
+  @@index([room_id])
+  @@index([user_id])
+  @@unique([room_id, user_id])
+}
+
+model Token {
+  id          String   @id @default(uuid())
+  token_hash  String   @db.VarChar(64)
+  user_id     String
+  type        String
+  is_revoked  Boolean  @default(false)
+  created_at  DateTime @default(now())
+  expires_at  DateTime
+
+  user        User     @relation(fields: [user_id], references: [id])
+}

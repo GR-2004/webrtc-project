@@ -6,9 +6,11 @@ import swaggerUi from "swagger-ui-express"
 // import swaggerSpec from "./config/swagger"
 import swaggerSpec from './docs/swagger'; // advance swagger setup
 import helmet from 'helmet'
+import CookitParser from 'cookie-parser';
 
 const app = express();
 
+app.use(CookitParser())
 app.use(helmet());
 app.use(cors());
 app.use(express.json());

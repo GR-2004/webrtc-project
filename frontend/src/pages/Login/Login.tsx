@@ -1,60 +1,52 @@
 import React, { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../../store/authStore'
+import { useAuth } from '../../hooks'
+import { getApiErrorMessage } from '../../utils/getApiErrorMessage'
 
 const Login = () => {
-    const [username, setUsername] = useState<string>('')
-    const [password, setPassword] = useState<string>('')
+    const [form, setForm] = useState({
+        username: "",
+        password: ""
+    })
     const [fieldError, setFieldError] = useState<string | null>(null)
-
+    const { login, loginLoading, loginError } = useAuth()
     const navigate = useNavigate()
-    const setAuth = useAuthStore((s) => s.setAuth)
-    const setLoading = useAuthStore((s) => s.setLoading)
-    const setError = useAuthStore((s) => s.setError)
     const clearError = useAuthStore((s) => s.clearError)
-    const isLoading = useAuthStore((s) => s.isLoading)
     const globalError = useAuthStore((s) => s.error)
+
+    const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        setForm({
+            ...form,
+            [e.target.name]: e.target.value
+        })
+    }
 
     const handleSubmit = (e: React.SubmitEvent<HTMLFormElement>) => {
         e.preventDefault()
         setFieldError(null)
         clearError()
 
-        if (!username.trim() || !password.trim()) {
+        if (!form.username.trim() || !form.password.trim()) {
             setFieldError('Username and password are required.')
             return
         }
 
-        if (password.length < 8) {
+        if (form.password.length < 8) {
             setFieldError('Password must be at least 8 characters.')
             return
         }
 
-        setLoading(true)
-
-        const now = new Date().toISOString()
-
-        try {
-            setAuth(
-                {
-                    id: 'user-1',
-                    first_name: 'Demo',
-                    last_name: 'User',
-                    username: username || 'demo',
-                    email: 'demo@vibevault.app',
-                    avatar_url: null,
-                    created_at: now,
-                    updated_at: now,
-                },
-                'dummy-jwt-token'
-            )
-            navigate('/rooms')
-        } catch (err) {
-            setError('Unable to log in. Please try again.')
-        } finally {
-            setLoading(false)
-        }
+        login.mutate(form, {
+            onSuccess: () => {
+                navigate('/')
+            },
+        })
     }
+
+    const loginErrorMessage = loginError
+        ? getApiErrorMessage(loginError, 'Unable to log in. Please try again.')
+        : null
 
     return (
         <div className='container min-h-screen flex items-center justify-center'>
@@ -77,8 +69,10 @@ const Login = () => {
                             <input
                                 type='text'
                                 placeholder='Enter your username'
-                                value={username}
-                                onChange={(e) => setUsername(e.target.value)}
+                                name='username'
+                                value={form.username}
+                                onChange={handleChange}
+                                required={true}
                                 className='w-full rounded-lg bg-input-bg border border-hr/80 px-3 py-2 text-sm text-text-primary placeholder:text-text-secondary/60 focus:outline-none focus:ring-2 focus:ring-blue focus:border-transparent transition'
                             />
                         </div>
@@ -90,8 +84,12 @@ const Login = () => {
                             <input
                                 type='password'
                                 placeholder='Enter your password'
-                                value={password}
-                                onChange={(e) => setPassword(e.target.value)}
+                                name='password'
+                                value={form.password}
+                                onChange={handleChange}
+                                required={true}
+                                minLength={8}
+                                maxLength={16}
                                 className='w-full rounded-lg bg-input-bg border border-hr/80 px-3 py-2 text-sm text-text-primary placeholder:text-text-secondary/60 focus:outline-none focus:ring-2 focus:ring-blue focus:border-transparent transition'
                             />
                         </div>
@@ -102,7 +100,12 @@ const Login = () => {
                             {fieldError}
                         </p>
                     )}
-                    {globalError && !fieldError && (
+                    {loginErrorMessage && !fieldError && (
+                        <p className='text-sm text-danger'>
+                            {loginErrorMessage}
+                        </p>
+                    )}
+                    {globalError && !fieldError && !loginErrorMessage && (
                         <p className='text-sm text-danger'>
                             {globalError}
                         </p>
@@ -120,10 +123,10 @@ const Login = () => {
 
                     <button
                         type='submit'
-                        disabled={isLoading}
+                        disabled={loginLoading}
                         className='w-full rounded-lg bg-blue py-2.5 text-sm font-medium text-white hover:bg-blue/90 disabled:opacity-60 disabled:cursor-not-allowed transition focus:outline-none focus:ring-2 focus:ring-blue focus:ring-offset-2 focus:ring-offset-bg-secondary'
                     >
-                        {isLoading ? 'Logging in...' : 'Login'}
+                        {loginLoading ? 'Logging in...' : 'Login'}
                     </button>
                 </form>
 

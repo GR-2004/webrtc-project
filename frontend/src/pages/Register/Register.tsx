@@ -1,65 +1,48 @@
 import React, { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../../store/authStore'
+import { useAuth } from '../../hooks'
+import { getApiErrorMessage } from '../../utils/getApiErrorMessage'
 
 const Register = () => {
-    const [username, setUsername] = useState<string>('')
-    const [email, setEmail] = useState<string>('')
-    const [password, setPassword] = useState<string>('')
+    const [form, setForm] = useState({
+        first_name: '',
+        last_name: '',
+        username: '',
+        email: '',
+        password: ''
+    })
     const [fieldError, setFieldError] = useState<string | null>(null)
-
+    const { register, registerLoading, registerError } = useAuth()
     const navigate = useNavigate()
-    const setAuth = useAuthStore((s) => s.setAuth)
-    const setLoading = useAuthStore((s) => s.setLoading)
-    const setError = useAuthStore((s) => s.setError)
     const clearError = useAuthStore((s) => s.clearError)
-    const isLoading = useAuthStore((s) => s.isLoading)
     const globalError = useAuthStore((s) => s.error)
+
+    const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        setForm({
+            ...form,
+            [e.target.name]: e.target.value,
+        })
+    }
 
     const handleSubmit = (e: React.SubmitEvent<HTMLFormElement>) => {
         e.preventDefault()
         setFieldError(null)
         clearError()
 
-        if (!username.trim() || !email.trim() || !password.trim()) {
-            setFieldError('All fields are required.')
-            return
-        }
-
-        if (!email.includes('@')) {
-            setFieldError('Please enter a valid email address.')
-            return
-        }
-
-        if (password.length < 6) {
-            setFieldError('Password must be at least 6 characters.')
-            return
-        }
-
-        setLoading(true)
-        const now = new Date().toISOString()
-
-        try {
-            setAuth(
-                {
-                    id: 'user-2',
-                    first_name: 'New',
-                    last_name: 'User',
-                    username: username.trim(),
-                    email: email.trim(),
-                    avatar_url: null,
-                    created_at: now,
-                    updated_at: now,
-                },
-                'dummy-jwt-token'
-            )
-            navigate('/rooms')
-        } catch (err) {
-            setError('Unable to create account. Please try again.')
-        } finally {
-            setLoading(false)
-        }
+        register.mutate(form, {
+            onSuccess: () => {
+                navigate('/login')
+            },
+        })
     }
+
+    const registerErrorMessage = registerError
+        ? getApiErrorMessage(
+              registerError,
+              'Unable to create account. Please try again.'
+          )
+        : null
 
     return (
         <div className='container min-h-screen flex items-center justify-center'>
@@ -77,13 +60,43 @@ const Register = () => {
                     <div className='space-y-4'>
                         <div className='text-left space-y-1'>
                             <label className='block text-sm font-medium text-text-secondary'>
+                                First Name
+                            </label>
+                            <input
+                                type='text'
+                                placeholder='enter your first name'
+                                name='first_name'
+                                value={form.first_name}
+                                required={true}
+                                onChange={handleChange}
+                                className='w-full rounded-lg bg-input-bg border border-hr/80 px-3 py-2 text-sm text-text-primary placeholder:text-text-secondary/60 focus:outline-none focus:ring-2 focus:ring-blue focus:border-transparent transition'
+                            />
+                        </div>
+                        <div className='text-left space-y-1'>
+                            <label className='block text-sm font-medium text-text-secondary'>
+                                Last Name
+                            </label>
+                            <input
+                                type='text'
+                                placeholder='enter your last name'
+                                name='last_name'
+                                value={form.last_name}
+                                required={true}
+                                onChange={handleChange}
+                                className='w-full rounded-lg bg-input-bg border border-hr/80 px-3 py-2 text-sm text-text-primary placeholder:text-text-secondary/60 focus:outline-none focus:ring-2 focus:ring-blue focus:border-transparent transition'
+                            />
+                        </div>
+                        <div className='text-left space-y-1'>
+                            <label className='block text-sm font-medium text-text-secondary'>
                                 Username
                             </label>
                             <input
                                 type='text'
-                                placeholder='Choose a username'
-                                value={username}
-                                onChange={(e) => setUsername(e.target.value)}
+                                placeholder='enter your username'
+                                name='username'
+                                value={form.username}
+                                required={true}
+                                onChange={handleChange}
                                 className='w-full rounded-lg bg-input-bg border border-hr/80 px-3 py-2 text-sm text-text-primary placeholder:text-text-secondary/60 focus:outline-none focus:ring-2 focus:ring-blue focus:border-transparent transition'
                             />
                         </div>
@@ -95,8 +108,10 @@ const Register = () => {
                             <input
                                 type='email'
                                 placeholder='you@example.com'
-                                value={email}
-                                onChange={(e) => setEmail(e.target.value)}
+                                name='email'
+                                value={form.email}
+                                required={true}
+                                onChange={handleChange}
                                 className='w-full rounded-lg bg-input-bg border border-hr/80 px-3 py-2 text-sm text-text-primary placeholder:text-text-secondary/60 focus:outline-none focus:ring-2 focus:ring-blue focus:border-transparent transition'
                             />
                         </div>
@@ -108,8 +123,12 @@ const Register = () => {
                             <input
                                 type='password'
                                 placeholder='Create a strong password'
-                                value={password}
-                                onChange={(e) => setPassword(e.target.value)}
+                                name='password'
+                                value={form.password}
+                                required={true}
+                                onChange={handleChange}
+                                minLength={8}
+                                maxLength={16}
                                 className='w-full rounded-lg bg-input-bg border border-hr/80 px-3 py-2 text-sm text-text-primary placeholder:text-text-secondary/60 focus:outline-none focus:ring-2 focus:ring-blue focus:border-transparent transition'
                             />
                         </div>
@@ -120,7 +139,12 @@ const Register = () => {
                             {fieldError}
                         </p>
                     )}
-                    {globalError && !fieldError && (
+                    {registerErrorMessage && !fieldError && (
+                        <p className='text-sm text-danger'>
+                            {registerErrorMessage}
+                        </p>
+                    )}
+                    {globalError && !fieldError && !registerErrorMessage && (
                         <p className='text-sm text-danger'>
                             {globalError}
                         </p>
@@ -128,10 +152,10 @@ const Register = () => {
 
                     <button
                         type='submit'
-                        disabled={isLoading}
+                        disabled={registerLoading}
                         className='w-full rounded-lg bg-blue py-2.5 text-sm font-medium text-white hover:bg-blue/90 disabled:opacity-60 disabled:cursor-not-allowed transition focus:outline-none focus:ring-2 focus:ring-blue focus:ring-offset-2 focus:ring-offset-bg-secondary'
                     >
-                        {isLoading ? 'Creating account...' : 'Create account'}
+                        {registerLoading ? 'Creating account...' : 'Create account'}
                     </button>
                 </form>
 

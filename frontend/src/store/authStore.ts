@@ -1,30 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-
-export interface User {
-  id: string
-  first_name: string
-  last_name: string
-  username: string
-  email: string
-  avatar_url: string | null
-  created_at: string
-  updated_at: string
-}
-
-interface AuthState {
-  user: User | null
-  token: string | null
-  isLoading: boolean
-  error: string | null
-
-  setAuth: (user: User, token: string) => void
-  setUser: (user: User) => void
-  logout: () => void
-  setLoading: (loading: boolean) => void
-  setError: (error: string | null) => void
-  clearError: () => void
-}
+import type { AuthState } from '../types';
 
 export const useAuthStore = create<AuthState>()(
   persist(
@@ -39,6 +15,9 @@ export const useAuthStore = create<AuthState>()(
 
       setUser: (user) =>
         set({ user }),
+
+      setToken: (token) =>
+        set({ token }),
 
       logout: () =>
         set({ user: null, token: null, isLoading: false, error: null }),

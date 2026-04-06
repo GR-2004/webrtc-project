@@ -39,7 +39,7 @@ const Login = () => {
 
         login.mutate(form, {
             onSuccess: () => {
-                navigate('/')
+                navigate('/rooms')
             },
         })
     }

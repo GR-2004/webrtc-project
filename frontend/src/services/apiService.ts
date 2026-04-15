@@ -19,21 +19,25 @@ api.interceptors.response.use(
     (res) => res,
     async (error) => {
         const originalRequest = error.config;
+        if (!originalRequest) {
+            return Promise.reject(error);
+        }
+        const isRefreshCall = originalRequest.url?.includes("refresh-token");
         if (
-            error.response?.status === 401 && 
+            error.response?.status === 401 &&
             !originalRequest._retry &&
-            originalRequest.url !== "/auth/refresh"
+            !isRefreshCall
         ) {
             originalRequest._retry = true;
             try {
-                const res = await api.post("/auth/refresh")
-                const newToken = res.data.token;
+                const res = await api.post("/auth/refresh-token");
+                const newToken = res.data.accessToken as string;
                 useAuthStore.getState().setToken(newToken);
                 originalRequest.headers.Authorization = `Bearer ${newToken}`;
                 return api(originalRequest);
-            } catch (error) {
+            } catch {
                 useAuthStore.getState().logout();
-                window.location.href = '/login';
+                window.location.href = "/login";
             }
         }
         return Promise.reject(error);

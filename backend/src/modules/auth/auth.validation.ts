@@ -13,7 +13,7 @@ const login = z.object({
     password: z.string().min(8).max(16)
 })
 
-export default{
+export default {
     register,
-    login
-}
+    login,
+};

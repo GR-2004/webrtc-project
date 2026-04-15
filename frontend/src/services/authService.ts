@@ -1,10 +1,15 @@
-import type { AuthResponse, LoginPayload, RegisterPayload, User } from "../types";
+import type {
+    AuthResponse,
+    LoginPayload,
+    RegisterPayload,
+    RegisterResponse,
+} from "../types";
 import { apiService } from "./apiService"
 
 
 export const authService = {
     register: (data: RegisterPayload) =>
-        apiService<AuthResponse>({
+        apiService<RegisterResponse>({
             method: "POST",
             url: "/auth/register",
             data,

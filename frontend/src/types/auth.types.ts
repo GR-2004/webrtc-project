@@ -18,6 +18,10 @@ export interface AuthResponse {
     user: User
 }
 
+export interface RegisterResponse {
+    user: User
+}
+
 export interface AuthState {
     user: User | null
     token: string | null
@@ -26,7 +30,7 @@ export interface AuthState {
   
     setAuth: (user: User, token: string) => void
     setUser: (user: User) => void
-    setToken: (toekn: string) => void
+    setToken: (token: string) => void
     logout: () => void
     setLoading: (loading: boolean) => void
     setError: (error: string | null) => void

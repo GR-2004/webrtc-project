@@ -1,0 +1,51 @@
+import { Request, Response } from "express";
+import httpStatus from "http-status";
+import roomService from "./room.service";
+import { catchAsync } from "../../middleware/catchAsync";
+
+const getAllRooms = catchAsync(async (_req: Request, res: Response) => {
+    res.status(httpStatus.OK).json({ rooms: [] });
+});
+
+const createRoom = catchAsync(async (req: Request, res: Response) => {
+    const userId = (req as Request & { user?: { userId: string } }).user?.userId;
+    if (!userId) {
+        res.status(httpStatus.UNAUTHORIZED).json({ message: "Unauthorized" });
+        return;
+    }
+
+    const { name, description, roomType } = req.body as {
+        name: string;
+        description: string;
+        roomType: "public" | "private";
+    };
+
+    const room = await roomService.createRoom({
+        name,
+        description,
+        roomType,
+        creatorId: userId,
+    });
+
+    res.status(httpStatus.CREATED).json({ room });
+});
+
+const getRoom = catchAsync(async (_req: Request, res: Response) => {
+    res.status(httpStatus.NOT_IMPLEMENTED).json({ message: "Not implemented" });
+});
+
+const updateRoom = catchAsync(async (_req: Request, res: Response) => {
+    res.status(httpStatus.NOT_IMPLEMENTED).json({ message: "Not implemented" });
+});
+
+const deleteRoom = catchAsync(async (_req: Request, res: Response) => {
+    res.status(httpStatus.NOT_IMPLEMENTED).json({ message: "Not implemented" });
+});
+
+export default {
+    getAllRooms,
+    createRoom,
+    getRoom,
+    updateRoom,
+    deleteRoom,
+};

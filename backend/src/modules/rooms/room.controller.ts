@@ -35,7 +35,7 @@ const createRoom = catchAsync(async (req: Request, res: Response) => {
 });
 
 const getRoom = catchAsync(async (req: Request, res: Response) => {
-    const id = req.params.id;
+    const id = req.params.id as string;
     const room = await roomService.getRoomById(id);
     res.status(httpStatus.OK).json({ room });
 });

@@ -1,26 +1,32 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Button from '../../components/ui/Button'
-import type { RoomType } from '../../store/roomStore'
-import { useRoomStore } from '../../store/roomStore'
+import type { RoomType } from '../../types'
+import { useRoom } from '../../hooks'
+import { getApiErrorMessage } from '../../utils/getApiErrorMessage'
 
 const Rooms = () => {
   const navigate = useNavigate()
-  const rooms = useRoomStore((s) => s.rooms)
   const [query, setQuery] = useState('')
+  const [debouncedSearch, setDebouncedSearch] = useState('')
   const [typeFilter, setTypeFilter] = useState<'all' | RoomType>('all')
 
-  const filteredRooms = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    return rooms.filter((room) => {
-      const matchesQuery =
-        !q ||
-        room.name.toLowerCase().includes(q) ||
-        room.description.toLowerCase().includes(q)
-      const matchesType = typeFilter === 'all' ? true : room.room_type === typeFilter
-      return matchesQuery && matchesType
-    })
-  }, [query, typeFilter, rooms])
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(query.trim()), 350)
+    return () => clearTimeout(t)
+  }, [query])
+
+  const { getRooms } = useRoom({
+    listParams: {
+      search: debouncedSearch || undefined,
+      roomType: typeFilter === 'all' ? undefined : typeFilter,
+    },
+  })
+
+  const { data, isLoading, isError, error, refetch } = getRooms
+
+  const rooms = data?.rooms ?? []
+  const listError = isError ? getApiErrorMessage(error, 'Could not load rooms.') : null
 
   return (
     <div className='w-full px-4 sm:px-6 lg:px-8 py-10 md:py-14'>
@@ -76,68 +82,95 @@ const Rooms = () => {
             </div>
           </div>
 
-          {/* Room list */}
-          <div className='grid grid-cols-1 md:grid-cols-2 gap-6'>
-            {filteredRooms.map((room) => (
-              <div
-                key={room.id}
-                className='rounded-2xl bg-bg-secondary border border-hr/60 p-6 md:p-7 flex flex-col gap-5 hover:border-hr transition-colors'
+          {listError && (
+            <div className='rounded-2xl border border-danger/40 bg-bg-secondary/60 p-6 text-center space-y-3'>
+              <p className='text-sm text-danger'>{listError}</p>
+              <Button
+                type='button'
+                variant='outline'
+                onClick={() => void refetch()}
+                className='px-4 py-2 text-sm rounded-lg'
               >
-                <div className='flex items-start justify-between gap-4'>
-                  <div className='min-w-0'>
-                    <h2 className='text-lg font-semibold text-text-primary truncate'>
-                      {room.name}
-                    </h2>
-                    <p className='mt-2 text-sm text-text-secondary leading-relaxed'>
-                      {room.description}
-                    </p>
-                  </div>
-                  <span
-                    className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium border ${
-                      room.room_type === 'public'
-                        ? 'border-blue/40 text-blue'
-                        : 'border-pink/40 text-pink'
-                    }`}
-                  >
-                    {room.room_type}
-                  </span>
-                </div>
+                Retry
+              </Button>
+            </div>
+          )}
 
-                <div className='flex items-center justify-between gap-4'>
-                  <div className='flex items-center gap-4 text-sm text-text-secondary'>
-                    <span>
-                      <span className='text-text-primary font-medium'>
-                        {room.online_count}
-                      </span>{' '}
-                      online
+          {isLoading && !listError && (
+            <p className='text-center text-text-secondary text-sm py-8'>Loading rooms…</p>
+          )}
+
+          {/* Room list */}
+          {!isLoading && !listError && (
+            <div className='grid grid-cols-1 md:grid-cols-2 gap-6'>
+              {rooms.map((room) => (
+                <div
+                  key={room.id}
+                  className='rounded-2xl bg-bg-secondary border border-hr/60 p-6 md:p-7 flex flex-col gap-5 hover:border-hr transition-colors'
+                >
+                  <div className='flex items-start justify-between gap-4'>
+                    <div className='min-w-0'>
+                      <h2 className='text-lg font-semibold text-text-primary truncate'>
+                        {room.name}
+                      </h2>
+                      <p className='mt-2 text-sm text-text-secondary leading-relaxed'>
+                        {room.description}
+                      </p>
+                    </div>
+                    <span
+                      className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium border ${
+                        room.room_type === 'public'
+                          ? 'border-blue/40 text-blue'
+                          : 'border-pink/40 text-pink'
+                      }`}
+                    >
+                      {room.room_type}
                     </span>
-                    <span className='h-4 w-px bg-hr/60' />
-                    <span>
-                      Created by{' '}
-                      <span className='text-text-primary font-medium'>
-                        {room.creator_name}
+                  </div>
+
+                  <div className='flex items-center justify-between gap-4'>
+                    <div className='flex items-center gap-4 text-sm text-text-secondary'>
+                      <span>
+                        <span className='text-text-primary font-medium'>
+                          {room.online_count}
+                        </span>{' '}
+                        online
                       </span>
-                    </span>
+                      <span className='h-4 w-px bg-hr/60' />
+                      <span>
+                        Created by{' '}
+                        <span className='text-text-primary font-medium'>
+                          {room.creator_name}
+                        </span>
+                      </span>
+                    </div>
+
+                    <Button
+                      variant='outline'
+                      onClick={() => navigate(`/rooms/${room.id}`)}
+                      className='px-4 py-2 text-sm rounded-lg'
+                    >
+                      Join
+                    </Button>
                   </div>
-
-                  <Button
-                    variant='outline'
-                    onClick={() => navigate(`/rooms/${room.id}`)}
-                    className='px-4 py-2 text-sm rounded-lg'
-                  >
-                    Join
-                  </Button>
                 </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
 
-          {filteredRooms.length === 0 && (
+          {!isLoading && !listError && rooms.length === 0 && (
             <div className='rounded-2xl border border-hr/60 bg-bg-secondary/60 p-10 text-center'>
               <p className='text-text-secondary'>
                 No rooms found. Try a different search.
               </p>
             </div>
+          )}
+
+          {data && data.total > data.rooms.length && (
+            <p className='text-center text-xs text-text-secondary'>
+              Showing {data.rooms.length} of {data.total} rooms — adjust search or add pagination
+              UI to load more.
+            </p>
           )}
         </div>
       </div>

@@ -5,6 +5,6 @@ import roomRouter from "../modules/rooms/room.route";
 const router = Router();
 
 router.use("/auth", authRouter);
-router.use("/room", roomRouter);
+router.use("/rooms", roomRouter);
 
 export default router;

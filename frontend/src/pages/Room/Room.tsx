@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import Button from '../../components/ui/Button'
-import { useRoomStore } from '../../store/roomStore'
+import { useRoom } from '../../hooks'
+import { getApiErrorMessage } from '../../utils/getApiErrorMessage'
 
 type ParticipantRole = 'speaker' | 'listener'
 
@@ -24,20 +25,23 @@ const DUMMY_PARTICIPANTS: Participant[] = [
 const Room = () => {
   const navigate = useNavigate()
   const { id } = useParams()
-  const room = useRoomStore((s) => s.rooms.find((r) => r.id === (id ?? '')))
+  const { getRoom } = useRoom({ roomId: id })
+  const { data, isLoading, isError, error, refetch } = getRoom
 
   const [participants, setParticipants] = useState<Participant[]>(
-    () => DUMMY_PARTICIPANTS
+    () => DUMMY_PARTICIPANTS,
   )
   const [isMuted, setIsMuted] = useState(false)
 
+  const room = data?.room
+
   const speakers = useMemo(
     () => participants.filter((p) => p.role === 'speaker'),
-    [participants]
+    [participants],
   )
   const listeners = useMemo(
     () => participants.filter((p) => p.role === 'listener'),
-    [participants]
+    [participants],
   )
 
   const handleLeave = () => {
@@ -51,8 +55,48 @@ const Room = () => {
   const promoteToSpeaker = (participantId: string) => {
     setParticipants((prev) =>
       prev.map((p) =>
-        p.id === participantId ? { ...p, role: 'speaker', isMuted: true } : p
-      )
+        p.id === participantId ? { ...p, role: 'speaker', isMuted: true } : p,
+      ),
+    )
+  }
+
+  if (isLoading) {
+    return (
+      <div className='w-full px-4 sm:px-6 lg:px-8 py-10 md:py-14'>
+        <div className='container'>
+          <p className='text-center text-text-secondary text-sm'>Loading room…</p>
+        </div>
+      </div>
+    )
+  }
+
+  if (isError) {
+    return (
+      <div className='w-full px-4 sm:px-6 lg:px-8 py-10 md:py-14'>
+        <div className='container'>
+          <div className='rounded-2xl border border-hr/60 bg-bg-secondary/60 p-10 text-center space-y-4'>
+            <p className='text-text-secondary'>
+              {getApiErrorMessage(error, 'Could not load this room.')}
+            </p>
+            <div className='flex flex-wrap justify-center gap-3'>
+              <Button
+                variant='outline'
+                onClick={() => void refetch()}
+                className='px-5 py-2.5 text-sm rounded-lg'
+              >
+                Retry
+              </Button>
+              <Button
+                variant='outline'
+                onClick={() => navigate('/rooms')}
+                className='px-5 py-2.5 text-sm rounded-lg'
+              >
+                Back to Rooms
+              </Button>
+            </div>
+          </div>
+        </div>
+      </div>
     )
   }
 
@@ -244,4 +288,3 @@ const Room = () => {
 }
 
 export default Room
-

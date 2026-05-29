@@ -1,2 +1,2 @@
 export { useAuth } from "./useAuth";
-export { useRoom } from "./useRoom";
+export { useRoom, roomsListQueryKey } from "./useRoom";

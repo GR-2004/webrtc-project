@@ -1,10 +1,14 @@
 import { Request, Response } from "express";
 import httpStatus from "http-status";
+import type { ListRoomsQuery } from "./room.type";
 import roomService from "./room.service";
 import { catchAsync } from "../../middleware/catchAsync";
 
-const getAllRooms = catchAsync(async (_req: Request, res: Response) => {
-    res.status(httpStatus.OK).json({ rooms: [] });
+const getAllRooms = catchAsync(async (req: Request, res: Response) => {
+    const validated = (req as Request & { validated?: { query: ListRoomsQuery } })
+        .validated;
+    const result = await roomService.getAllRooms(validated?.query ?? {});
+    res.status(httpStatus.OK).json(result);
 });
 
 const createRoom = catchAsync(async (req: Request, res: Response) => {
@@ -30,8 +34,10 @@ const createRoom = catchAsync(async (req: Request, res: Response) => {
     res.status(httpStatus.CREATED).json({ room });
 });
 
-const getRoom = catchAsync(async (_req: Request, res: Response) => {
-    res.status(httpStatus.NOT_IMPLEMENTED).json({ message: "Not implemented" });
+const getRoom = catchAsync(async (req: Request, res: Response) => {
+    const id = req.params.id;
+    const room = await roomService.getRoomById(id);
+    res.status(httpStatus.OK).json({ room });
 });
 
 const updateRoom = catchAsync(async (_req: Request, res: Response) => {

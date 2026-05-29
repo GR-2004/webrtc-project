@@ -5,6 +5,16 @@ interface CreateRoomDto {
     creatorId: string;
 }
 
+interface ListRoomsQuery {
+    search?: string;
+    roomType?: "public" | "private";
+    isActive?: boolean;
+    createdBy?: string;
+    sortBy?: "created_at";
+    limit?: string;
+    page?: string;
+}
+
 interface RoomResponseDto {
     id: string;
     name: string;
@@ -17,7 +27,16 @@ interface RoomResponseDto {
     created_at: string;
 }
 
+interface ListRoomsResult {
+    rooms: RoomResponseDto[];
+    page: number;
+    limit: number;
+    total: number;
+}
+
 export type {
     CreateRoomDto,
-    RoomResponseDto
-}
+    ListRoomsQuery,
+    ListRoomsResult,
+    RoomResponseDto,
+};

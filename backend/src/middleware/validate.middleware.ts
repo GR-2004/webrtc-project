@@ -34,6 +34,9 @@ export const validate = <T extends RequestSchema>(schema: T) => {
     if (parsed.params) {
       req.params = parsed.params as Record<string, string>;
     }
+    if (parsed.query) {
+      Object.assign(req.query, parsed.query);
+    }
 
     req.validated = parsed;
 

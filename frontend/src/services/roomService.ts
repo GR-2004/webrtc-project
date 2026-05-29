@@ -1,41 +1,64 @@
+import type {
+    CreateRoomPayload,
+    CreateRoomResponse,
+    ListRoomsParams,
+    ListRoomsResponse,
+    Room,
+    UpdateRoomPayload,
+} from "../types/room.types";
 import { apiService } from "./apiService";
 
-export type CreateRoomPayload = {
-    name: string;
-    description: string;
-    roomType: "public" | "private";
+const buildRoomsQuery = (params: ListRoomsParams): string => {
+    const sp = new URLSearchParams();
+    if (params.search?.trim()) {
+        sp.set("search", params.search.trim());
+    }
+    if (params.roomType) {
+        sp.set("roomType", params.roomType);
+    }
+    if (params.page != null && params.page > 0) {
+        sp.set("page", String(params.page));
+    }
+    if (params.limit != null && params.limit > 0) {
+        sp.set("limit", String(params.limit));
+    }
+    if (params.isActive !== undefined) {
+        sp.set("isActive", String(params.isActive));
+    }
+    const qs = sp.toString();
+    return qs ? `?${qs}` : "";
 };
 
 export const roomService = {
     createRoom: (data: CreateRoomPayload) =>
-        apiService<unknown>({
+        apiService<CreateRoomResponse>({
             method: "POST",
-            url: "/room",
+            url: "/rooms",
             data,
         }),
 
-    getRooms: () =>
-        apiService<unknown>({
+    getRooms: (params: ListRoomsParams = {}) =>
+        apiService<ListRoomsResponse>({
             method: "GET",
-            url: "/room",
+            url: `/rooms${buildRoomsQuery(params)}`,
         }),
 
     getRoom: (id: string) =>
-        apiService<unknown>({
+        apiService<{ room: Room }>({
             method: "GET",
-            url: `/room/${id}`,
+            url: `/rooms/${id}`,
         }),
 
-    updateRoom: (id: string, data: Partial<CreateRoomPayload> & { isActive?: boolean }) =>
+    updateRoom: (id: string, data: UpdateRoomPayload) =>
         apiService<unknown>({
             method: "PATCH",
-            url: `/room/${id}`,
+            url: `/rooms/${id}`,
             data,
         }),
 
     deleteRoom: (id: string) =>
         apiService<unknown>({
             method: "DELETE",
-            url: `/room/${id}`,
+            url: `/rooms/${id}`,
         }),
 };

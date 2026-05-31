@@ -5,6 +5,7 @@ import type {
     ListRoomsResponse,
     Room,
     UpdateRoomPayload,
+    UpdateRoomResponse,
 } from "../types/room.types";
 import { apiService } from "./apiService";
 
@@ -50,14 +51,14 @@ export const roomService = {
         }),
 
     updateRoom: (id: string, data: UpdateRoomPayload) =>
-        apiService<unknown>({
+        apiService<UpdateRoomResponse>({
             method: "PATCH",
             url: `/rooms/${id}`,
             data,
         }),
 
     deleteRoom: (id: string) =>
-        apiService<unknown>({
+        apiService<{ message: string }>({
             method: "DELETE",
             url: `/rooms/${id}`,
         }),

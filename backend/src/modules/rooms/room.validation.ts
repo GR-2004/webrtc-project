@@ -33,13 +33,22 @@ const updateRoom = z.object({
     params: z.object({
         id: z.uuid(),
     }),
-    body: z.object({
-        name: z.string().optional(),
-        description: z.string().optional(),
-        roomType: z.enum(['public', 'private']).optional(),
-        isActive: z.boolean().optional(),
-    })
-})
+    body: z
+        .object({
+            name: z.string().min(2).max(255).optional(),
+            description: z.string().max(2000).optional(),
+            roomType: z.enum(["public", "private"]).optional(),
+            isActive: z.boolean().optional(),
+        })
+        .refine(
+            (body) =>
+                body.name !== undefined ||
+                body.description !== undefined ||
+                body.roomType !== undefined ||
+                body.isActive !== undefined,
+            { message: "At least one field is required to update" },
+        ),
+});
 
 const deleteRoom = z.object({
     params: z.object({

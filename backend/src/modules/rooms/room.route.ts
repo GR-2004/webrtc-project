@@ -7,12 +7,12 @@ import { authMiddleware } from '../../middleware/auth.middleware'
 const router = Router()
 
 router
-    .post('/', authMiddleware, validate(roomValidation.createRoom), roomController.createRoom)
-    .get('/', authMiddleware, validate(roomValidation.getRooms), roomController.getAllRooms)
+    .post('/', authMiddleware, validate(roomValidation.createRoom), roomController.create)
+    .get('/', authMiddleware, validate(roomValidation.getRooms), roomController.getAll)
 
 router
-    .get('/:id', authMiddleware, validate(roomValidation.getRoom), roomController.getRoom)
-    .patch('/:id', authMiddleware, validate(roomValidation.updateRoom), roomController.updateRoom)
-    .delete('/:id', authMiddleware, validate(roomValidation.deleteRoom), roomController.deleteRoom)
+    .get('/:id', authMiddleware, validate(roomValidation.getRoom), roomController.getOne)
+    .patch('/:id', authMiddleware, validate(roomValidation.updateRoom), roomController.updateOne)
+    .delete('/:id', authMiddleware, validate(roomValidation.deleteRoom), roomController.deleteOne)
 
 export default router

@@ -22,6 +22,10 @@ export type CreateRoomResponse = {
     room: Room;
 };
 
+export type UpdateRoomResponse = {
+    room: Room;
+};
+
 export type ListRoomsParams = {
     search?: string;
     roomType?: RoomType;

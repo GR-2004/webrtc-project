@@ -5,6 +5,7 @@ import {
     type ListRoomsQuery,
     type ListRoomsResult,
     type RoomResponseDto,
+    type UpdateRoomDto,
 } from "./room.type";
 import { DEFAULT_PAGE, DEFAULT_LIMIT, MAX_LIMIT } from "../../utils/defines";
 
@@ -148,9 +149,59 @@ const createRoom = async (input: CreateRoomDto): Promise<RoomResponseDto> => {
     return toRoomResponse(room);
 };
 
-const updateRoom = async (_roomID: string) => {};
+const creatorInclude = {
+    creator: {
+        select: {
+            first_name: true,
+            last_name: true,
+            username: true,
+        },
+    },
+} as const;
 
-const deleteRoom = async (_roomId: string) => {};
+const assertCreator = (creatorId: string, userId: string) => {
+    if (creatorId !== userId) {
+        throw new HttpError(403, "Only the room creator can modify this room");
+    }
+};
+
+const updateRoom = async (
+    roomId: string,
+    userId: string,
+    input: UpdateRoomDto,
+): Promise<RoomResponseDto> => {
+    const existing = await prisma.room.findUnique({ where: { id: roomId } });
+    if (!existing) {
+        throw new HttpError(404, "Room not found");
+    }
+    assertCreator(existing.creator_id, userId);
+
+    const room = await prisma.room.update({
+        where: { id: roomId },
+        data: {
+            ...(input.name !== undefined && { name: input.name }),
+            ...(input.description !== undefined && { description: input.description }),
+            ...(input.roomType !== undefined && { room_type: input.roomType }),
+            ...(input.isActive !== undefined && { is_active: input.isActive }),
+        },
+        include: creatorInclude,
+    });
+
+    return toRoomResponse(room);
+};
+
+const deleteRoom = async (roomId: string, userId: string): Promise<void> => {
+    const existing = await prisma.room.findUnique({ where: { id: roomId } });
+    if (!existing) {
+        throw new HttpError(404, "Room not found");
+    }
+    assertCreator(existing.creator_id, userId);
+
+    await prisma.$transaction([
+        prisma.roomParticipant.deleteMany({ where: { room_id: roomId } }),
+        prisma.room.delete({ where: { id: roomId } }),
+    ]);
+};
 
 export default {
     createRoom,

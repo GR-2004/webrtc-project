@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import Button from '../../components/ui/Button'
+import ConfirmDialog from '../../components/ui/ConfirmDialog'
 import { useRoom } from '../../hooks'
 import { getApiErrorMessage } from '../../utils/getApiErrorMessage'
 
@@ -32,6 +33,7 @@ const Room = () => {
     () => DUMMY_PARTICIPANTS,
   )
   const [isMuted, setIsMuted] = useState(false)
+  const [leaveDialogOpen, setLeaveDialogOpen] = useState(false)
 
   const room = data?.room
 
@@ -44,7 +46,8 @@ const Room = () => {
     [participants],
   )
 
-  const handleLeave = () => {
+  const handleConfirmLeave = () => {
+    setLeaveDialogOpen(false)
     navigate('/rooms')
   }
 
@@ -144,7 +147,7 @@ const Room = () => {
                   </span>
                 </div>
                 <p className='mt-3 text-text-secondary leading-relaxed'>
-                  {room.description}
+                  {room.description || 'No description'}
                 </p>
                 <p className='mt-4 text-sm text-text-secondary'>
                   Created by{' '}
@@ -154,17 +157,10 @@ const Room = () => {
                 </p>
               </div>
 
-              <div className='flex items-center gap-3'>
+              <div className='flex flex-wrap items-center gap-3'>
                 <Button
                   variant='outline'
-                  onClick={() => navigate('/rooms')}
-                  className='px-4 py-2 text-sm rounded-lg'
-                >
-                  Rooms
-                </Button>
-                <Button
-                  variant='outline'
-                  onClick={handleLeave}
+                  onClick={() => setLeaveDialogOpen(true)}
                   className='px-4 py-2 text-sm rounded-lg border-danger/40 text-danger hover:border-danger hover:text-danger'
                 >
                   Leave
@@ -271,18 +267,34 @@ const Room = () => {
                 >
                   {isMuted ? 'Unmute microphone' : 'Mute microphone'}
                 </Button>
-                <Button
-                  variant='outline'
-                  onClick={handleLeave}
-                  className='px-5 py-2.5 text-sm rounded-lg border-danger/40 text-danger hover:border-danger hover:text-danger'
-                >
-                  Leave room
-                </Button>
+
               </div>
             </div>
           </div>
         </div>
       </div>
+
+      <ConfirmDialog
+        open={leaveDialogOpen}
+        onClose={() => setLeaveDialogOpen(false)}
+        onConfirm={handleConfirmLeave}
+        title='Leave room?'
+        description={
+          room ? (
+            <>
+              You are about to leave{' '}
+              <span className='font-medium text-text-primary'>
+                &ldquo;{room.name}&rdquo;
+              </span>
+              . You can rejoin from the rooms list anytime.
+            </>
+          ) : (
+            'You can rejoin from the rooms list anytime.'
+          )
+        }
+        confirmLabel='Leave room'
+        confirmVariant='danger'
+      />
     </div>
   )
 }

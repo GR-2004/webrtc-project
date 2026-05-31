@@ -34,9 +34,17 @@ interface ListRoomsResult {
     total: number;
 }
 
+interface UpdateRoomDto {
+    name?: string;
+    description?: string;
+    roomType?: "public" | "private";
+    isActive?: boolean;
+}
+
 export type {
     CreateRoomDto,
     ListRoomsQuery,
     ListRoomsResult,
     RoomResponseDto,
+    UpdateRoomDto,
 };

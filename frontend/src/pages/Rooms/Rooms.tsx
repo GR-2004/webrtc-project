@@ -1,32 +1,87 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Button from '../../components/ui/Button'
-import type { RoomType } from '../../types'
+import ConfirmDialog from '../../components/ui/ConfirmDialog'
+import RoomForm from '../../components/ui/RoomForm'
 import { useRoom } from '../../hooks'
+import { useAuthStore } from '../../store/authStore'
+import type { Room, RoomType } from '../../types'
 import { getApiErrorMessage } from '../../utils/getApiErrorMessage'
 
 const Rooms = () => {
   const navigate = useNavigate()
+  const user = useAuthStore((s) => s.user)
   const [query, setQuery] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [typeFilter, setTypeFilter] = useState<'all' | RoomType>('all')
+  const [formOpen, setFormOpen] = useState(false)
+  const [formMode, setFormMode] = useState<'create' | 'edit'>('create')
+  const [editingRoom, setEditingRoom] = useState<Room | null>(null)
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
+  const [roomToDelete, setRoomToDelete] = useState<Room | null>(null)
 
   useEffect(() => {
     const t = setTimeout(() => setDebouncedSearch(query.trim()), 350)
     return () => clearTimeout(t)
   }, [query])
 
-  const { getRooms } = useRoom({
-    listParams: {
-      search: debouncedSearch || undefined,
-      roomType: typeFilter === 'all' ? undefined : typeFilter,
-    },
+  const listParams = {
+    search: debouncedSearch || undefined,
+    roomType: typeFilter === 'all' ? undefined : typeFilter,
+  }
+
+  const { getRooms, deleteRoom, deleteRoomLoading, deleteRoomError } = useRoom({
+    listParams,
   })
 
   const { data, isLoading, isError, error, refetch } = getRooms
 
   const rooms = data?.rooms ?? []
   const listError = isError ? getApiErrorMessage(error, 'Could not load rooms.') : null
+  const deleteErrorMessage = deleteRoomError
+    ? getApiErrorMessage(deleteRoomError, 'Could not delete room.')
+    : null
+
+  const openCreateForm = () => {
+    setFormMode('create')
+    setEditingRoom(null)
+    setFormOpen(true)
+  }
+
+  const openEditForm = (room: Room) => {
+    setFormMode('edit')
+    setEditingRoom(room)
+    setFormOpen(true)
+  }
+
+  const closeForm = () => {
+    setFormOpen(false)
+    setEditingRoom(null)
+  }
+
+  const openDeleteDialog = (room: Room) => {
+    setRoomToDelete(room)
+    setDeleteDialogOpen(true)
+  }
+
+  const closeDeleteDialog = () => {
+    if (deleteRoomLoading) return
+    setDeleteDialogOpen(false)
+    setRoomToDelete(null)
+  }
+
+  const handleConfirmDelete = () => {
+    if (!roomToDelete) return
+    deleteRoom.mutate(roomToDelete.id, {
+      onSuccess: () => {
+        if (editingRoom?.id === roomToDelete.id) {
+          closeForm()
+        }
+        setDeleteDialogOpen(false)
+        setRoomToDelete(null)
+      },
+    })
+  }
 
   return (
     <div className='w-full px-4 sm:px-6 lg:px-8 py-10 md:py-14'>
@@ -43,14 +98,13 @@ const Rooms = () => {
             </div>
 
             <Button
-              onClick={() => navigate('/create-room')}
+              onClick={openCreateForm}
               className='px-5 py-2.5 text-sm rounded-lg'
             >
               Create Room
             </Button>
           </div>
 
-          {/* Search + filter */}
           <div className='rounded-2xl bg-bg-secondary/60 border border-hr/60 p-5 md:p-6'>
             <div className='flex flex-col md:flex-row gap-4 md:items-center'>
               <div className='flex-1'>
@@ -82,6 +136,12 @@ const Rooms = () => {
             </div>
           </div>
 
+          {deleteErrorMessage && (
+            <p className='text-sm text-danger' role='alert'>
+              {deleteErrorMessage}
+            </p>
+          )}
+
           {listError && (
             <div className='rounded-2xl border border-danger/40 bg-bg-secondary/60 p-6 text-center space-y-3'>
               <p className='text-sm text-danger'>{listError}</p>
@@ -100,35 +160,36 @@ const Rooms = () => {
             <p className='text-center text-text-secondary text-sm py-8'>Loading rooms…</p>
           )}
 
-          {/* Room list */}
           {!isLoading && !listError && (
             <div className='grid grid-cols-1 md:grid-cols-2 gap-6'>
-              {rooms.map((room) => (
-                <div
-                  key={room.id}
-                  className='rounded-2xl bg-bg-secondary border border-hr/60 p-6 md:p-7 flex flex-col gap-5 hover:border-hr transition-colors'
-                >
-                  <div className='flex items-start justify-between gap-4'>
-                    <div className='min-w-0'>
-                      <h2 className='text-lg font-semibold text-text-primary truncate'>
-                        {room.name}
-                      </h2>
-                      <p className='mt-2 text-sm text-text-secondary leading-relaxed'>
-                        {room.description}
-                      </p>
-                    </div>
-                    <span
-                      className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium border ${
-                        room.room_type === 'public'
-                          ? 'border-blue/40 text-blue'
-                          : 'border-pink/40 text-pink'
-                      }`}
-                    >
-                      {room.room_type}
-                    </span>
-                  </div>
+              {rooms.map((room) => {
+                const isOwner = user?.id === room.creator_id
 
-                  <div className='flex items-center justify-between gap-4'>
+                return (
+                  <div
+                    key={room.id}
+                    className='rounded-2xl bg-bg-secondary border border-hr/60 p-6 md:p-7 flex flex-col gap-5 hover:border-hr transition-colors'
+                  >
+                    <div className='flex items-start justify-between gap-4'>
+                      <div className='min-w-0'>
+                        <h2 className='text-lg font-semibold text-text-primary truncate'>
+                          {room.name}
+                        </h2>
+                        <p className='mt-2 text-sm text-text-secondary leading-relaxed line-clamp-3'>
+                          {room.description || 'No description'}
+                        </p>
+                      </div>
+                      <span
+                        className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium border ${
+                          room.room_type === 'public'
+                            ? 'border-blue/40 text-blue'
+                            : 'border-pink/40 text-pink'
+                        }`}
+                      >
+                        {room.room_type}
+                      </span>
+                    </div>
+
                     <div className='flex items-center gap-4 text-sm text-text-secondary'>
                       <span>
                         <span className='text-text-primary font-medium'>
@@ -145,16 +206,37 @@ const Rooms = () => {
                       </span>
                     </div>
 
-                    <Button
-                      variant='outline'
-                      onClick={() => navigate(`/rooms/${room.id}`)}
-                      className='px-4 py-2 text-sm rounded-lg'
-                    >
-                      Join
-                    </Button>
+                    <div className='flex flex-wrap items-center gap-2 pt-1'>
+                      <Button
+                        variant='outline'
+                        onClick={() => navigate(`/rooms/${room.id}`)}
+                        className='px-4 py-2 text-sm rounded-lg'
+                      >
+                        Join
+                      </Button>
+                      {isOwner && (
+                        <>
+                          <Button
+                            variant='outline'
+                            onClick={() => openEditForm(room)}
+                            className='px-4 py-2 text-sm rounded-lg'
+                          >
+                            Edit
+                          </Button>
+                          <Button
+                            variant='outline'
+                            onClick={() => openDeleteDialog(room)}
+                            disabled={deleteRoomLoading}
+                            className='px-4 py-2 text-sm rounded-lg border-danger/40 text-danger hover:border-danger hover:text-danger'
+                          >
+                            Delete
+                          </Button>
+                        </>
+                      )}
+                    </div>
                   </div>
-                </div>
-              ))}
+                )
+              })}
             </div>
           )}
 
@@ -168,12 +250,48 @@ const Rooms = () => {
 
           {data && data.total > data.rooms.length && (
             <p className='text-center text-xs text-text-secondary'>
-              Showing {data.rooms.length} of {data.total} rooms — adjust search or add pagination
-              UI to load more.
+              Showing {data.rooms.length} of {data.total} rooms — adjust search or add
+              pagination UI to load more.
             </p>
           )}
         </div>
       </div>
+
+      <RoomForm
+        mode={formMode}
+        room={editingRoom ?? undefined}
+        open={formOpen}
+        variant='modal'
+        onClose={closeForm}
+        onSuccess={
+          formMode === 'create'
+            ? (room) => navigate(`/rooms/${room.id}`)
+            : undefined
+        }
+      />
+
+      <ConfirmDialog
+        open={deleteDialogOpen}
+        onClose={closeDeleteDialog}
+        onConfirm={handleConfirmDelete}
+        title='Delete room?'
+        description={
+          roomToDelete ? (
+            <>
+              Are you sure you want to delete{' '}
+              <span className='font-medium text-text-primary'>
+                &ldquo;{roomToDelete.name}&rdquo;
+              </span>
+              ? This action cannot be undone.
+            </>
+          ) : null
+        }
+        cancelLabel='Cancel'
+        confirmLabel='Delete'
+        confirmVariant='danger'
+        isLoading={deleteRoomLoading}
+        loadingLabel='Deleting…'
+      />
     </div>
   )
 }

@@ -1,22 +1,18 @@
 import { Request, Response } from "express";
 import httpStatus from "http-status";
-import type { ListRoomsQuery } from "./room.type";
+import type { ListRoomsQuery, UpdateRoomDto } from "./room.type";
 import roomService from "./room.service";
 import { catchAsync } from "../../middleware/catchAsync";
 
-const getAllRooms = catchAsync(async (req: Request, res: Response) => {
+const getAll = catchAsync(async (req: Request, res: Response) => {
     const validated = (req as Request & { validated?: { query: ListRoomsQuery } })
         .validated;
     const result = await roomService.getAllRooms(validated?.query ?? {});
     res.status(httpStatus.OK).json(result);
 });
 
-const createRoom = catchAsync(async (req: Request, res: Response) => {
-    const userId = (req as Request & { user?: { userId: string } }).user?.userId;
-    if (!userId) {
-        res.status(httpStatus.UNAUTHORIZED).json({ message: "Unauthorized" });
-        return;
-    }
+const create = catchAsync(async (req: Request, res: Response) => {
+    const userId = req.user?.userId as string;
 
     const { name, description, roomType } = req.body as {
         name: string;
@@ -34,24 +30,31 @@ const createRoom = catchAsync(async (req: Request, res: Response) => {
     res.status(httpStatus.CREATED).json({ room });
 });
 
-const getRoom = catchAsync(async (req: Request, res: Response) => {
+const getOne = catchAsync(async (req: Request, res: Response) => {
     const id = req.params.id as string;
     const room = await roomService.getRoomById(id);
     res.status(httpStatus.OK).json({ room });
 });
 
-const updateRoom = catchAsync(async (_req: Request, res: Response) => {
-    res.status(httpStatus.NOT_IMPLEMENTED).json({ message: "Not implemented" });
+const updateOne = catchAsync(async (req: Request, res: Response) => {
+    const userId = req.user?.userId as string;
+    const id = req.params.id as string;
+    const body = req.body as UpdateRoomDto;
+    const room = await roomService.updateRoom(id, userId, body);
+    res.status(httpStatus.OK).json({ room });
 });
 
-const deleteRoom = catchAsync(async (_req: Request, res: Response) => {
-    res.status(httpStatus.NOT_IMPLEMENTED).json({ message: "Not implemented" });
+const deleteOne = catchAsync(async (req: Request, res: Response) => {
+    const userId = req.user?.userId as string;
+    const id = req.params.id as string;
+    await roomService.deleteRoom(id, userId);
+    res.status(httpStatus.OK).json({ message: "Room deleted successfully" });
 });
 
 export default {
-    getAllRooms,
-    createRoom,
-    getRoom,
-    updateRoom,
-    deleteRoom,
+    getAll,
+    create,
+    getOne,
+    updateOne,
+    deleteOne,
 };

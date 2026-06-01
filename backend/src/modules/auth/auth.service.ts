@@ -1,31 +1,13 @@
 import env from "../../config/env";
 import { prisma } from "../../config/prisma";
-import type { LoginUserDto, PublicUser, RegisterUserDto } from "./auth.type";
+import type { LoginUserDto, RegisterUserDto } from "./auth.type";
+import { toPublicUser } from "../../utils/toPublicUser";
 import bcrypt from "bcrypt";
 import jwt, { type JwtPayload, type SignOptions } from "jsonwebtoken";
 import { tokenKind } from "../../utils/defines";
 import { HttpError } from "../../utils/httpError";
 import crypto from "crypto";
 
-const toPublicUser = (user: {
-    id: string;
-    first_name: string;
-    last_name: string;
-    username: string;
-    email: string;
-    avatar_url: string | null;
-    created_at: Date;
-    updated_at: Date;
-}): PublicUser => ({
-    id: user.id,
-    first_name: user.first_name,
-    last_name: user.last_name,
-    username: user.username,
-    email: user.email,
-    avatar_url: user.avatar_url,
-    created_at: user.created_at,
-    updated_at: user.updated_at,
-});
 
 const durationToMs = (duration: string): number => {
     const match = /^(\d+)(ms|s|m|h|d|w|y)$/i.exec(duration.trim());

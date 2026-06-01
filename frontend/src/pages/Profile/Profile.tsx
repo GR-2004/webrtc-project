@@ -1,45 +1,113 @@
-import React, { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Button from '../../components/ui/Button'
+import { useUser } from '../../hooks'
 import { useAuthStore } from '../../store/authStore'
+import type { UpdateProfilePayload, User } from '../../types'
+import { getApiErrorMessage } from '../../utils/getApiErrorMessage'
+
+const emptyForm = (user: User) => ({
+  firstName: user.first_name,
+  lastName: user.last_name,
+  username: user.username,
+  email: user.email,
+  password: '',
+})
 
 const Profile = () => {
-  const user = useAuthStore((s) => s.user)
-  const setUser = useAuthStore((s) => s.setUser)
+  const storeUser = useAuthStore((s) => s.user)
+  const { getMe, updateMe, getMeLoading, updateMeLoading, getMeError, updateMeError } =
+    useUser()
 
-  if (!user) {
-    return null
-  }
+  const profileUser = getMe.data?.user ?? storeUser
 
-  const [firstName, setFirstName] = useState(user.first_name)
-  const [lastName, setLastName] = useState(user.last_name)
-  const [username, setUsername] = useState(user.username)
-  const [email, setEmail] = useState(user.email)
+  const [firstName, setFirstName] = useState('')
+  const [lastName, setLastName] = useState('')
+  const [username, setUsername] = useState('')
+  const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [fieldError, setFieldError] = useState<string | null>(null)
+  const [saveSuccess, setSaveSuccess] = useState(false)
+
+  useEffect(() => {
+    if (!profileUser) return
+    const form = emptyForm(profileUser)
+    setFirstName(form.firstName)
+    setLastName(form.lastName)
+    setUsername(form.username)
+    setEmail(form.email)
+    setPassword('')
+    setFieldError(null)
+  }, [profileUser])
 
   const initials =
-    (firstName || lastName)
+    firstName || lastName
       ? `${firstName?.[0] ?? ''}${lastName?.[0] ?? ''}`.toUpperCase()
       : 'VV'
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
+    setFieldError(null)
+    setSaveSuccess(false)
 
-    // Dummy save for now – backend will persist later
-    const updated = {
-      ...user,
-      first_name: firstName.trim(),
-      last_name: lastName.trim(),
-      username: username.trim(),
-      email: email.trim(),
-      updated_at: new Date().toISOString(),
+    const trimmedFirst = firstName.trim()
+    const trimmedLast = lastName.trim()
+    const trimmedUsername = username.trim()
+    const trimmedEmail = email.trim()
+
+    if (trimmedFirst.length < 2 || trimmedLast.length < 2) {
+      setFieldError('First and last name must be at least 2 characters.')
+      return
+    }
+    if (trimmedUsername.length < 3) {
+      setFieldError('Username must be at least 3 characters.')
+      return
+    }
+    if (password && password.length < 8) {
+      setFieldError('Password must be at least 8 characters.')
+      return
     }
 
-    setUser(updated)
+    if (!profileUser) return
 
-    if (password) {
-      // In the real app this would call /auth/reset-password or similar
-      console.log('Password update requested (dummy):', password)
+    const payload: UpdateProfilePayload = {}
+    if (trimmedFirst !== profileUser.first_name) payload.first_name = trimmedFirst
+    if (trimmedLast !== profileUser.last_name) payload.last_name = trimmedLast
+    if (trimmedUsername !== profileUser.username) payload.username = trimmedUsername
+    if (trimmedEmail !== profileUser.email) payload.email = trimmedEmail
+    if (password) payload.password = password
+
+    if (Object.keys(payload).length === 0) {
+      setFieldError('No changes to save.')
+      return
     }
+
+    updateMe.mutate(payload, {
+      onSuccess: () => {
+        setPassword('')
+        setSaveSuccess(true)
+      },
+    })
+  }
+
+  const loadError = getMeError
+    ? getApiErrorMessage(getMeError, 'Could not load your profile.')
+    : null
+  const saveError = updateMeError
+    ? getApiErrorMessage(updateMeError, 'Could not save profile.')
+    : null
+
+  if (getMeLoading && !profileUser) {
+    return (
+      <div className='w-full px-4 sm:px-6 lg:px-8 py-10 md:py-14'>
+        <div className='container'>
+          <p className='text-center text-text-secondary text-sm'>Loading profile…</p>
+        </div>
+      </div>
+    )
+  }
+
+  if (!profileUser) {
+    return null
   }
 
   return (
@@ -55,17 +123,21 @@ const Profile = () => {
             </p>
           </div>
 
+          {loadError && (
+            <p className='mb-4 text-sm text-danger' role='alert'>
+              {loadError}
+            </p>
+          )}
+
           <form
             onSubmit={handleSubmit}
             className='rounded-2xl bg-bg-secondary/70 border border-hr/60 p-6 md:p-8 space-y-8'
           >
-            {/* Avatar */}
             <div className='flex items-center gap-4'>
-              {user.avatar_url ? (
-                // eslint-disable-next-line @next/next/no-img-element
+              {profileUser.avatar_url ? (
                 <img
-                  src={user.avatar_url}
-                  alt={user.username}
+                  src={profileUser.avatar_url}
+                  alt={profileUser.username}
                   className='h-16 w-16 rounded-full object-cover border border-hr/60'
                 />
               ) : (
@@ -78,12 +150,11 @@ const Profile = () => {
                   Profile picture
                 </p>
                 <p className='text-xs text-text-secondary'>
-                  Avatar upload will be wired to storage in the backend phase.
+                  Avatar upload will be wired to storage in a later phase.
                 </p>
               </div>
             </div>
 
-            {/* Name fields */}
             <div className='grid grid-cols-1 md:grid-cols-2 gap-4'>
               <div className='space-y-2'>
                 <label className='block text-sm font-medium text-text-secondary'>
@@ -92,6 +163,9 @@ const Profile = () => {
                 <input
                   value={firstName}
                   onChange={(e) => setFirstName(e.target.value)}
+                  minLength={2}
+                  maxLength={50}
+                  required
                   className='w-full rounded-lg bg-input-bg border border-hr/80 px-3 py-2.5 text-sm text-text-primary placeholder:text-text-secondary/60 focus:outline-none focus:ring-2 focus:ring-blue focus:border-transparent transition'
                 />
               </div>
@@ -102,12 +176,14 @@ const Profile = () => {
                 <input
                   value={lastName}
                   onChange={(e) => setLastName(e.target.value)}
+                  minLength={2}
+                  maxLength={50}
+                  required
                   className='w-full rounded-lg bg-input-bg border border-hr/80 px-3 py-2.5 text-sm text-text-primary placeholder:text-text-secondary/60 focus:outline-none focus:ring-2 focus:ring-blue focus:border-transparent transition'
                 />
               </div>
             </div>
 
-            {/* Username & email */}
             <div className='space-y-4'>
               <div className='space-y-2'>
                 <label className='block text-sm font-medium text-text-secondary'>
@@ -116,6 +192,9 @@ const Profile = () => {
                 <input
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
+                  minLength={3}
+                  maxLength={50}
+                  required
                   className='w-full rounded-lg bg-input-bg border border-hr/80 px-3 py-2.5 text-sm text-text-primary placeholder:text-text-secondary/60 focus:outline-none focus:ring-2 focus:ring-blue focus:border-transparent transition'
                 />
               </div>
@@ -127,12 +206,12 @@ const Profile = () => {
                   type='email'
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
+                  required
                   className='w-full rounded-lg bg-input-bg border border-hr/80 px-3 py-2.5 text-sm text-text-primary placeholder:text-text-secondary/60 focus:outline-none focus:ring-2 focus:ring-blue focus:border-transparent transition'
                 />
               </div>
             </div>
 
-            {/* Password update */}
             <div className='space-y-2'>
               <label className='block text-sm font-medium text-text-secondary'>
                 New password
@@ -141,18 +220,39 @@ const Profile = () => {
                 type='password'
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
+                minLength={8}
+                maxLength={16}
                 placeholder='Leave blank to keep current password'
                 className='w-full rounded-lg bg-input-bg border border-hr/80 px-3 py-2.5 text-sm text-text-primary placeholder:text-text-secondary/60 focus:outline-none focus:ring-2 focus:ring-blue focus:border-transparent transition'
               />
               <p className='text-xs text-text-secondary'>
-                Password changes will call the real password update API later; this is
-                just a placeholder field for now.
+                Must be 8–16 characters if you choose to change it.
               </p>
             </div>
 
+            {fieldError && (
+              <p className='text-sm text-danger' role='alert'>
+                {fieldError}
+              </p>
+            )}
+            {saveError && !fieldError && (
+              <p className='text-sm text-danger' role='alert'>
+                {saveError}
+              </p>
+            )}
+            {saveSuccess && !saveError && (
+              <p className='text-sm text-success' role='status'>
+                Profile saved successfully.
+              </p>
+            )}
+
             <div className='flex justify-end pt-2'>
-              <Button type='submit' className='px-5 py-2.5 text-sm rounded-lg'>
-                Save profile
+              <Button
+                type='submit'
+                disabled={updateMeLoading}
+                className='px-5 py-2.5 text-sm rounded-lg'
+              >
+                {updateMeLoading ? 'Saving…' : 'Save profile'}
               </Button>
             </div>
           </form>
@@ -163,4 +263,3 @@ const Profile = () => {
 }
 
 export default Profile
-

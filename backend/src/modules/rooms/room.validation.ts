@@ -1,17 +1,18 @@
 import { z } from 'zod'
+import { roomTypeValues } from '../../utils/defines'
 
 const createRoom = z.object({
     body: z.object({
         name: z.string().min(2).max(255),
         description: z.string().max(2000).optional().default(""),
-        roomType: z.enum(["public", "private"]),
+        roomType: z.enum(roomTypeValues),
     }),
 });
 
 const getRooms = z.object({
     query: z.object({
         search: z.string().optional(),
-        roomType: z.enum(["public", "private"]).optional(),
+        roomType: z.enum(roomTypeValues).optional(),
         isActive: z
             .string()
             .optional()
@@ -37,7 +38,7 @@ const updateRoom = z.object({
         .object({
             name: z.string().min(2).max(255).optional(),
             description: z.string().max(2000).optional(),
-            roomType: z.enum(["public", "private"]).optional(),
+            roomType: z.enum(roomTypeValues).optional(),
             isActive: z.boolean().optional(),
         })
         .refine(

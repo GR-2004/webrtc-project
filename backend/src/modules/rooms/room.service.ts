@@ -7,13 +7,18 @@ import {
     type RoomResponseDto,
     type UpdateRoomDto,
 } from "./room.type";
-import { DEFAULT_PAGE, DEFAULT_LIMIT, MAX_LIMIT } from "../../utils/defines";
+import {
+    DEFAULT_PAGE,
+    DEFAULT_LIMIT,
+    MAX_LIMIT,
+    type RoomType,
+} from "../../utils/defines";
 
 const toRoomResponse = (room: {
     id: string;
     name: string;
     description: string | null;
-    room_type: "public" | "private";
+    room_type: RoomType;
     is_active: boolean;
     created_at: Date;
     creator_id: string;
@@ -61,7 +66,7 @@ const getAllRooms = async (query: ListRoomsQuery): Promise<ListRoomsResult> => {
             | { name: { contains: string; mode: "insensitive" } }
             | { description: { contains: string; mode: "insensitive" } }
         >;
-        room_type?: "public" | "private";
+        room_type?: RoomType;
         is_active?: boolean;
         creator_id?: string;
     } = {};

@@ -1,6 +1,6 @@
 import { Request, Response } from "express";
 import httpStatus from "http-status";
-import type { ListRoomsQuery, UpdateRoomDto } from "./room.type";
+import type { ListRoomsQuery, RoomType, UpdateRoomDto } from "./room.type";
 import roomService from "./room.service";
 import { catchAsync } from "../../middleware/catchAsync";
 
@@ -17,7 +17,7 @@ const create = catchAsync(async (req: Request, res: Response) => {
     const { name, description, roomType } = req.body as {
         name: string;
         description: string;
-        roomType: "public" | "private";
+        roomType: RoomType;
     };
 
     const room = await roomService.createRoom({

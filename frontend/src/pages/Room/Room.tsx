@@ -1,41 +1,48 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import Button from '../../components/ui/Button'
 import ConfirmDialog from '../../components/ui/ConfirmDialog'
-import { useRoom } from '../../hooks'
+import { useRoom, useRoomParticipant } from '../../hooks'
+import { useAuthStore } from '../../store/authStore'
 import { getApiErrorMessage } from '../../utils/getApiErrorMessage'
-
-type ParticipantRole = 'speaker' | 'listener'
-
-type Participant = {
-  id: string
-  name: string
-  role: ParticipantRole
-  isMuted?: boolean
-}
-
-const DUMMY_PARTICIPANTS: Participant[] = [
-  { id: 'u1', name: 'Aarav', role: 'speaker', isMuted: false },
-  { id: 'u2', name: 'Meera', role: 'speaker', isMuted: true },
-  { id: 'u3', name: 'Kabir', role: 'listener' },
-  { id: 'u4', name: 'Diya', role: 'listener' },
-  { id: 'u5', name: 'Riya', role: 'listener' },
-  { id: 'u6', name: 'Arjun', role: 'listener' },
-]
 
 const Room = () => {
   const navigate = useNavigate()
   const { id } = useParams()
-  const { getRoom } = useRoom({ roomId: id })
-  const { data, isLoading, isError, error, refetch } = getRoom
+  const user = useAuthStore((s) => s.user)
 
-  const [participants, setParticipants] = useState<Participant[]>(
-    () => DUMMY_PARTICIPANTS,
-  )
+  const { getRoom } = useRoom({ roomId: id })
+  const {
+    getParticipants,
+    joinRoom,
+    leaveRoom,
+    updateParticipantRole,
+    joinRoomLoading,
+    leaveRoomLoading,
+    updateParticipantRoleLoading,
+    joinRoomError,
+    getParticipantsError,
+    updateParticipantRoleError,
+  } = useRoomParticipant({ roomId: id })
+
+  const { data, isLoading, isError, error, refetch } = getRoom
+  const {
+    data: participantsData,
+    isLoading: participantsLoading,
+    refetch: refetchParticipants,
+  } = getParticipants
+
   const [isMuted, setIsMuted] = useState(false)
   const [leaveDialogOpen, setLeaveDialogOpen] = useState(false)
 
   const room = data?.room
+  const participants = participantsData?.participants ?? []
+  const isCreator = user?.id === room?.creator_id
+
+  useEffect(() => {
+    if (!id) return
+    joinRoom.mutate(id)
+  }, [id, joinRoom.mutate])
 
   const speakers = useMemo(
     () => participants.filter((p) => p.role === 'speaker'),
@@ -46,28 +53,46 @@ const Room = () => {
     [participants],
   )
 
+  const participantErrorMessage =
+    (joinRoomError
+      ? getApiErrorMessage(joinRoomError, 'Could not join this room.')
+      : null) ||
+    (getParticipantsError
+      ? getApiErrorMessage(getParticipantsError, 'Could not load participants.')
+      : null) ||
+    (updateParticipantRoleError
+      ? getApiErrorMessage(
+          updateParticipantRoleError,
+          'Could not update participant role.',
+        )
+      : null)
+
   const handleConfirmLeave = () => {
-    setLeaveDialogOpen(false)
-    navigate('/rooms')
+    if (!id) return
+    leaveRoom.mutate(id, {
+      onSuccess: () => {
+        setLeaveDialogOpen(false)
+        navigate('/rooms')
+      },
+    })
+  }
+
+  const handlePromote = (userId: string) => {
+    if (!id) return
+    updateParticipantRole.mutate({ roomId: id, userId, role: 'speaker' })
   }
 
   const toggleMute = () => {
     setIsMuted((prev) => !prev)
   }
 
-  const promoteToSpeaker = (participantId: string) => {
-    setParticipants((prev) =>
-      prev.map((p) =>
-        p.id === participantId ? { ...p, role: 'speaker', isMuted: true } : p,
-      ),
-    )
-  }
-
-  if (isLoading) {
+  if (isLoading || (joinRoomLoading && participants.length === 0)) {
     return (
       <div className='w-full px-4 sm:px-6 lg:px-8 py-10 md:py-14'>
         <div className='container'>
-          <p className='text-center text-text-secondary text-sm'>Loading room…</p>
+          <p className='text-center text-text-secondary text-sm'>
+            {joinRoomLoading ? 'Joining room…' : 'Loading room…'}
+          </p>
         </div>
       </div>
     )
@@ -128,7 +153,6 @@ const Room = () => {
     <div className='w-full px-4 sm:px-6 lg:px-8 py-10 md:py-14'>
       <div className='container'>
         <div className='flex flex-col gap-8'>
-          {/* Room Header */}
           <div className='rounded-2xl bg-bg-secondary/70 border border-hr/60 p-6 md:p-8'>
             <div className='flex flex-col md:flex-row md:items-start md:justify-between gap-6'>
               <div className='min-w-0'>
@@ -161,6 +185,7 @@ const Room = () => {
                 <Button
                   variant='outline'
                   onClick={() => setLeaveDialogOpen(true)}
+                  disabled={leaveRoomLoading}
                   className='px-4 py-2 text-sm rounded-lg border-danger/40 text-danger hover:border-danger hover:text-danger'
                 >
                   Leave
@@ -169,7 +194,27 @@ const Room = () => {
             </div>
           </div>
 
-          {/* Participants */}
+          {participantErrorMessage && (
+            <div className='rounded-2xl border border-danger/40 bg-bg-secondary/60 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3'>
+              <p className='text-sm text-danger' role='alert'>
+                {participantErrorMessage}
+              </p>
+              <Button
+                variant='outline'
+                type='button'
+                onClick={() => {
+                  if (id) {
+                    joinRoom.mutate(id)
+                    void refetchParticipants()
+                  }
+                }}
+                className='px-4 py-2 text-sm rounded-lg shrink-0'
+              >
+                Retry
+              </Button>
+            </div>
+          )}
+
           <div className='grid grid-cols-1 lg:grid-cols-2 gap-6'>
             <div className='rounded-2xl bg-bg-secondary border border-hr/60 p-6 md:p-7'>
               <div className='flex items-baseline justify-between'>
@@ -181,6 +226,12 @@ const Room = () => {
                 </span>
               </div>
               <div className='mt-5 space-y-3'>
+                {participantsLoading && speakers.length === 0 && (
+                  <p className='text-sm text-text-secondary'>Loading speakers…</p>
+                )}
+                {!participantsLoading && speakers.length === 0 && (
+                  <p className='text-sm text-text-secondary'>No speakers yet.</p>
+                )}
                 {speakers.map((p) => (
                   <div
                     key={p.id}
@@ -188,24 +239,18 @@ const Room = () => {
                   >
                     <div className='flex items-center gap-3 min-w-0'>
                       <div className='h-9 w-9 rounded-full bg-input-bg border border-hr/60 flex items-center justify-center text-sm font-medium text-text-primary'>
-                        {p.name.slice(0, 1).toUpperCase()}
+                        {p.user.display_name.slice(0, 1).toUpperCase()}
                       </div>
                       <div className='min-w-0'>
                         <p className='text-sm font-medium text-text-primary truncate'>
-                          {p.name}
+                          {p.user.display_name}
                         </p>
                         <p className='text-xs text-text-secondary'>
-                          {p.isMuted ? 'Muted' : 'Speaking'}
+                          {p.user_id === user?.id && isMuted ? 'Muted' : 'Speaker'}
                         </p>
                       </div>
                     </div>
-                    <span
-                      className={`text-xs font-medium ${
-                        p.isMuted ? 'text-text-secondary' : 'text-success'
-                      }`}
-                    >
-                      ●
-                    </span>
+                    <span className='text-xs font-medium text-success'>●</span>
                   </div>
                 ))}
               </div>
@@ -221,6 +266,12 @@ const Room = () => {
                 </span>
               </div>
               <div className='mt-5 space-y-3'>
+                {participantsLoading && listeners.length === 0 && (
+                  <p className='text-sm text-text-secondary'>Loading listeners…</p>
+                )}
+                {!participantsLoading && listeners.length === 0 && (
+                  <p className='text-sm text-text-secondary'>No listeners yet.</p>
+                )}
                 {listeners.map((p) => (
                   <div
                     key={p.id}
@@ -228,26 +279,28 @@ const Room = () => {
                   >
                     <div className='flex items-center gap-3 min-w-0'>
                       <div className='h-9 w-9 rounded-full bg-input-bg border border-hr/60 flex items-center justify-center text-sm font-medium text-text-primary'>
-                        {p.name.slice(0, 1).toUpperCase()}
+                        {p.user.display_name.slice(0, 1).toUpperCase()}
                       </div>
                       <p className='text-sm font-medium text-text-primary truncate'>
-                        {p.name}
+                        {p.user.display_name}
                       </p>
                     </div>
-                    <Button
-                      variant='outline'
-                      onClick={() => promoteToSpeaker(p.id)}
-                      className='px-3 py-1.5 text-xs rounded-lg'
-                    >
-                      Promote
-                    </Button>
+                    {isCreator && (
+                      <Button
+                        variant='outline'
+                        onClick={() => handlePromote(p.user_id)}
+                        disabled={updateParticipantRoleLoading}
+                        className='px-3 py-1.5 text-xs rounded-lg'
+                      >
+                        Promote
+                      </Button>
+                    )}
                   </div>
                 ))}
               </div>
             </div>
           </div>
 
-          {/* Audio controls */}
           <div className='rounded-2xl bg-bg-secondary/70 border border-hr/60 p-6 md:p-8'>
             <div className='flex flex-col md:flex-row md:items-center md:justify-between gap-6'>
               <div>
@@ -255,7 +308,7 @@ const Room = () => {
                   Audio controls
                 </h2>
                 <p className='mt-1 text-text-secondary text-sm'>
-                  This is dummy UI for now. WebRTC/Socket.IO will power real audio later.
+                  Mute is local UI for now. WebRTC/Socket.IO will power real audio later.
                 </p>
               </div>
 
@@ -267,7 +320,6 @@ const Room = () => {
                 >
                   {isMuted ? 'Unmute microphone' : 'Mute microphone'}
                 </Button>
-
               </div>
             </div>
           </div>
@@ -276,24 +328,23 @@ const Room = () => {
 
       <ConfirmDialog
         open={leaveDialogOpen}
-        onClose={() => setLeaveDialogOpen(false)}
+        onClose={() => !leaveRoomLoading && setLeaveDialogOpen(false)}
         onConfirm={handleConfirmLeave}
         title='Leave room?'
         description={
-          room ? (
-            <>
-              You are about to leave{' '}
-              <span className='font-medium text-text-primary'>
-                &ldquo;{room.name}&rdquo;
-              </span>
-              . You can rejoin from the rooms list anytime.
-            </>
-          ) : (
-            'You can rejoin from the rooms list anytime.'
-          )
+          <>
+            You are about to leave{' '}
+            <span className='font-medium text-text-primary'>
+              &ldquo;{room.name}&rdquo;
+            </span>
+            . You can rejoin from the rooms list anytime.
+          </>
         }
+        cancelLabel='Stay'
         confirmLabel='Leave room'
         confirmVariant='danger'
+        isLoading={leaveRoomLoading}
+        loadingLabel='Leaving…'
       />
     </div>
   )

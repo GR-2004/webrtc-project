@@ -1,13 +1,15 @@
+import type { RoomType } from "../../utils/defines";
+
 interface CreateRoomDto {
     name: string;
     description: string;
-    roomType: "public" | "private";
+    roomType: RoomType;
     creatorId: string;
 }
 
 interface ListRoomsQuery {
     search?: string;
-    roomType?: "public" | "private";
+    roomType?: RoomType;
     isActive?: boolean;
     createdBy?: string;
     sortBy?: "created_at";
@@ -19,7 +21,7 @@ interface RoomResponseDto {
     id: string;
     name: string;
     description: string;
-    room_type: "public" | "private";
+    room_type: RoomType;
     creator_id: string;
     creator_name: string;
     online_count: number;
@@ -37,7 +39,7 @@ interface ListRoomsResult {
 interface UpdateRoomDto {
     name?: string;
     description?: string;
-    roomType?: "public" | "private";
+    roomType?: RoomType;
     isActive?: boolean;
 }
 
@@ -46,5 +48,6 @@ export type {
     ListRoomsQuery,
     ListRoomsResult,
     RoomResponseDto,
+    RoomType,
     UpdateRoomDto,
 };

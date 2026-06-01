@@ -13,7 +13,6 @@ import Login from "./pages/Login/Login"
 import Register from "./pages/Register/Register"
 import ForgotPassword from "./pages/ForgotPassword/ForgotPassword"
 import Rooms from "./pages/Rooms/Rooms"
-import CreateRoom from "./pages/CreateRoom/CreateRoom"
 import Room from "./pages/Room/Room"
 import Profile from "./pages/Profile/Profile"
 import './App.css'
@@ -34,7 +33,6 @@ const App = () => {
             <Route element={<ProtectedRoute />}>
               <Route path="/rooms" element={<Rooms />} />
               <Route path="/rooms/:id" element={<Room />} />
-              <Route path="/create-room" element={<CreateRoom />} />
               <Route path="/profile" element={<Profile />} />
             </Route>
           </Route>

@@ -261,13 +261,7 @@ const Rooms = () => {
         mode={formMode}
         room={editingRoom ?? undefined}
         open={formOpen}
-        variant='modal'
         onClose={closeForm}
-        onSuccess={
-          formMode === 'create'
-            ? (room) => navigate(`/rooms/${room.id}`)
-            : undefined
-        }
       />
 
       <ConfirmDialog

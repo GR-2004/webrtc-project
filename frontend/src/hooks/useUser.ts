@@ -20,18 +20,28 @@ export const useUser = () => {
         mutationFn: (data: UpdateProfilePayload) => userService.updateMe(data),
         onSuccess: (data) => {
             setUser(data.user);
-            queryClient.setQueryData(userMeQueryKey, data);
+            queryClient.setQueryData(userMeQueryKey, { user: data.user });
+        },
+    });
+
+    const deleteMe = useMutation({
+        mutationFn: userService.deleteMe,
+        onSuccess: () => {
+            queryClient.removeQueries({ queryKey: userMeQueryKey });
         },
     });
 
     return {
         getMe,
         updateMe,
+        deleteMe,
 
         getMeLoading: getMe.isPending,
         updateMeLoading: updateMe.isPending,
+        deleteMeLoading: deleteMe.isPending,
 
         getMeError: getMe.error,
         updateMeError: updateMe.error,
+        deleteMeError: deleteMe.error,
     };
 };

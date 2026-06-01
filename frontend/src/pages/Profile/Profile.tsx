@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import Button from '../../components/ui/Button'
-import { useUser } from '../../hooks'
+import ConfirmDialog from '../../components/ui/ConfirmDialog'
+import { useAuth, useUser } from '../../hooks'
 import { useAuthStore } from '../../store/authStore'
 import type { UpdateProfilePayload, User } from '../../types'
 import { getApiErrorMessage } from '../../utils/getApiErrorMessage'
@@ -14,9 +16,21 @@ const emptyForm = (user: User) => ({
 })
 
 const Profile = () => {
+  const navigate = useNavigate()
+  const logout = useAuthStore((s) => s.logout)
   const storeUser = useAuthStore((s) => s.user)
-  const { getMe, updateMe, getMeLoading, updateMeLoading, getMeError, updateMeError } =
-    useUser()
+  const { logout: logoutMutation } = useAuth()
+  const {
+    getMe,
+    updateMe,
+    deleteMe,
+    getMeLoading,
+    updateMeLoading,
+    deleteMeLoading,
+    getMeError,
+    updateMeError,
+    deleteMeError,
+  } = useUser()
 
   const profileUser = getMe.data?.user ?? storeUser
 
@@ -27,6 +41,7 @@ const Profile = () => {
   const [password, setPassword] = useState('')
   const [fieldError, setFieldError] = useState<string | null>(null)
   const [saveSuccess, setSaveSuccess] = useState(false)
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
 
   useEffect(() => {
     if (!profileUser) return
@@ -89,11 +104,28 @@ const Profile = () => {
     })
   }
 
+  const handleConfirmDeleteAccount = () => {
+    deleteMe.mutate(undefined, {
+      onSuccess: () => {
+        setDeleteDialogOpen(false)
+        logoutMutation.mutate(undefined, {
+          onSettled: () => {
+            logout()
+            navigate('/login', { replace: true })
+          },
+        })
+      },
+    })
+  }
+
   const loadError = getMeError
     ? getApiErrorMessage(getMeError, 'Could not load your profile.')
     : null
   const saveError = updateMeError
     ? getApiErrorMessage(updateMeError, 'Could not save profile.')
+    : null
+  const deleteError = deleteMeError
+    ? getApiErrorMessage(deleteMeError, 'Could not delete account.')
     : null
 
   if (getMeLoading && !profileUser) {
@@ -113,8 +145,8 @@ const Profile = () => {
   return (
     <div className='w-full px-4 sm:px-6 lg:px-8 py-10 md:py-14'>
       <div className='container'>
-        <div className='mx-auto w-full max-w-2xl'>
-          <div className='mb-8 space-y-2'>
+        <div className='mx-auto w-full max-w-2xl space-y-8'>
+          <div className='space-y-2'>
             <h1 className='text-3xl md:text-4xl font-semibold tracking-tight text-text-primary'>
               Profile
             </h1>
@@ -124,7 +156,7 @@ const Profile = () => {
           </div>
 
           {loadError && (
-            <p className='mb-4 text-sm text-danger' role='alert'>
+            <p className='text-sm text-danger' role='alert'>
               {loadError}
             </p>
           )}
@@ -256,8 +288,45 @@ const Profile = () => {
               </Button>
             </div>
           </form>
+
+          <section className='rounded-2xl border border-danger/40 bg-bg-secondary/60 p-6 md:p-8 space-y-4'>
+            <div>
+              <h2 className='text-lg font-semibold text-danger'>Danger zone</h2>
+              <p className='mt-1 text-sm text-text-secondary'>
+                Permanently delete your account, rooms you created, and all associated
+                data. This cannot be undone.
+              </p>
+            </div>
+            {deleteError && (
+              <p className='text-sm text-danger' role='alert'>
+                {deleteError}
+              </p>
+            )}
+            <Button
+              type='button'
+              variant='outline'
+              onClick={() => setDeleteDialogOpen(true)}
+              disabled={deleteMeLoading}
+              className='px-5 py-2.5 text-sm rounded-lg border-danger/40 text-danger hover:border-danger hover:text-danger'
+            >
+              Delete account
+            </Button>
+          </section>
         </div>
       </div>
+
+      <ConfirmDialog
+        open={deleteDialogOpen}
+        onClose={() => !deleteMeLoading && setDeleteDialogOpen(false)}
+        onConfirm={handleConfirmDeleteAccount}
+        title='Delete your account?'
+        description='All your data, including rooms you created, will be permanently removed. You will be signed out immediately.'
+        cancelLabel='Cancel'
+        confirmLabel='Delete account'
+        confirmVariant='danger'
+        isLoading={deleteMeLoading}
+        loadingLabel='Deleting…'
+      />
     </div>
   )
 }

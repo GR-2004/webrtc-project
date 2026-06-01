@@ -18,4 +18,10 @@ export const userService = {
             url: "/users/me",
             data,
         }),
+
+    deleteMe: () =>
+        apiService<{ message: string }>({
+            method: "DELETE",
+            url: "/users/me",
+        }),
 };

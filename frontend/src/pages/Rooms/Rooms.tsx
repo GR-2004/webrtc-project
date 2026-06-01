@@ -6,7 +6,11 @@ import RoomForm from '../../components/ui/RoomForm'
 import { useRoom } from '../../hooks'
 import { useAuthStore } from '../../store/authStore'
 import type { Room, RoomType } from '../../types'
+import { DEFAULT_LIMIT } from '../../utils/defines'
 import { getApiErrorMessage } from '../../utils/getApiErrorMessage'
+
+const buildInviteLink = (roomId: string) =>
+  `${window.location.origin}/rooms/${roomId}`
 
 const Rooms = () => {
   const navigate = useNavigate()
@@ -14,20 +18,29 @@ const Rooms = () => {
   const [query, setQuery] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [typeFilter, setTypeFilter] = useState<'all' | RoomType>('all')
+  const [page, setPage] = useState(1)
   const [formOpen, setFormOpen] = useState(false)
   const [formMode, setFormMode] = useState<'create' | 'edit'>('create')
   const [editingRoom, setEditingRoom] = useState<Room | null>(null)
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [roomToDelete, setRoomToDelete] = useState<Room | null>(null)
+  const [inviteRoom, setInviteRoom] = useState<Room | null>(null)
+  const [inviteCopied, setInviteCopied] = useState(false)
 
   useEffect(() => {
     const t = setTimeout(() => setDebouncedSearch(query.trim()), 350)
     return () => clearTimeout(t)
   }, [query])
 
+  useEffect(() => {
+    setPage(1)
+  }, [debouncedSearch, typeFilter])
+
   const listParams = {
     search: debouncedSearch || undefined,
     roomType: typeFilter === 'all' ? undefined : typeFilter,
+    page,
+    limit: DEFAULT_LIMIT,
   }
 
   const { getRooms, deleteRoom, deleteRoomLoading, deleteRoomError } = useRoom({
@@ -37,6 +50,13 @@ const Rooms = () => {
   const { data, isLoading, isError, error, refetch } = getRooms
 
   const rooms = data?.rooms ?? []
+  const total = data?.total ?? 0
+  const currentPage = data?.page ?? page
+  const pageLimit = data?.limit ?? DEFAULT_LIMIT
+  const totalPages = Math.max(1, Math.ceil(total / pageLimit))
+  const rangeStart = total === 0 ? 0 : (currentPage - 1) * pageLimit + 1
+  const rangeEnd = Math.min(currentPage * pageLimit, total)
+
   const listError = isError ? getApiErrorMessage(error, 'Could not load rooms.') : null
   const deleteErrorMessage = deleteRoomError
     ? getApiErrorMessage(deleteRoomError, 'Could not delete room.')
@@ -68,6 +88,26 @@ const Rooms = () => {
     if (deleteRoomLoading) return
     setDeleteDialogOpen(false)
     setRoomToDelete(null)
+  }
+
+  const openInviteModal = (room: Room) => {
+    setInviteRoom(room)
+    setInviteCopied(false)
+  }
+
+  const closeInviteModal = () => {
+    setInviteRoom(null)
+    setInviteCopied(false)
+  }
+
+  const handleCopyInviteLink = async () => {
+    if (!inviteRoom) return
+    try {
+      await navigator.clipboard.writeText(buildInviteLink(inviteRoom.id))
+      setInviteCopied(true)
+    } catch {
+      setInviteCopied(false)
+    }
   }
 
   const handleConfirmDelete = () => {
@@ -164,6 +204,7 @@ const Rooms = () => {
             <div className='grid grid-cols-1 md:grid-cols-2 gap-6'>
               {rooms.map((room) => {
                 const isOwner = user?.id === room.creator_id
+                const isPrivate = room.room_type === 'private'
 
                 return (
                   <div
@@ -214,6 +255,15 @@ const Rooms = () => {
                       >
                         Join
                       </Button>
+                      {isOwner && isPrivate && (
+                        <Button
+                          variant='outline'
+                          onClick={() => openInviteModal(room)}
+                          className='px-4 py-2 text-sm rounded-lg border-pink/40 text-pink hover:border-pink hover:text-pink'
+                        >
+                          Invite
+                        </Button>
+                      )}
                       {isOwner && (
                         <>
                           <Button
@@ -248,11 +298,35 @@ const Rooms = () => {
             </div>
           )}
 
-          {data && data.total > data.rooms.length && (
-            <p className='text-center text-xs text-text-secondary'>
-              Showing {data.rooms.length} of {data.total} rooms — adjust search or add
-              pagination UI to load more.
-            </p>
+          {!isLoading && !listError && total > 0 && (
+            <div className='flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pt-2'>
+              <p className='text-sm text-text-secondary'>
+                Showing {rangeStart}–{rangeEnd} of {total} rooms
+              </p>
+              <div className='flex items-center gap-2'>
+                <Button
+                  type='button'
+                  variant='outline'
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  disabled={currentPage <= 1}
+                  className='px-4 py-2 text-sm rounded-lg'
+                >
+                  Previous
+                </Button>
+                <span className='text-sm text-text-secondary px-2'>
+                  Page {currentPage} of {totalPages}
+                </span>
+                <Button
+                  type='button'
+                  variant='outline'
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  disabled={currentPage >= totalPages}
+                  className='px-4 py-2 text-sm rounded-lg'
+                >
+                  Next
+                </Button>
+              </div>
+            </div>
           )}
         </div>
       </div>
@@ -286,6 +360,70 @@ const Rooms = () => {
         isLoading={deleteRoomLoading}
         loadingLabel='Deleting…'
       />
+
+      {inviteRoom && (
+        <div
+          className='fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm'
+          role='dialog'
+          aria-modal='true'
+          aria-labelledby='invite-dialog-title'
+          onClick={closeInviteModal}
+        >
+          <div
+            className='w-full max-w-md rounded-2xl bg-bg-secondary border border-hr/60 p-6 md:p-8 shadow-xl shadow-black/40'
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2
+              id='invite-dialog-title'
+              className='text-xl font-semibold text-text-primary'
+            >
+              Invite to room
+            </h2>
+            <p className='mt-2 text-sm text-text-secondary'>
+              Share this link so others can join{' '}
+              <span className='font-medium text-text-primary'>
+                &ldquo;{inviteRoom.name}&rdquo;
+              </span>
+              . Invite tokens and access control will be added in a later phase.
+            </p>
+
+            <div className='mt-5 space-y-2'>
+              <label className='block text-sm font-medium text-text-secondary'>
+                Invite link
+              </label>
+              <input
+                readOnly
+                value={buildInviteLink(inviteRoom.id)}
+                className='w-full rounded-lg bg-input-bg border border-hr/80 px-3 py-2.5 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-blue focus:border-transparent transition'
+              />
+            </div>
+
+            {inviteCopied && (
+              <p className='mt-3 text-sm text-success' role='status'>
+                Link copied to clipboard.
+              </p>
+            )}
+
+            <div className='mt-8 flex flex-col-reverse sm:flex-row sm:justify-end gap-3'>
+              <Button
+                variant='outline'
+                type='button'
+                onClick={closeInviteModal}
+                className='px-5 py-2.5 text-sm rounded-lg'
+              >
+                Close
+              </Button>
+              <Button
+                type='button'
+                onClick={() => void handleCopyInviteLink()}
+                className='px-5 py-2.5 text-sm rounded-lg'
+              >
+                Copy link
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
